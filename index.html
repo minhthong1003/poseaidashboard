@@ -916,9 +916,20 @@ async function issueAccount(pid){
     body:`Học sinh: ${plainName(pid)}\nTên đăng nhập: ${data.username}\nMật khẩu tạm: ${data.password}\n\nGhi lại ngay, mật khẩu chỉ hiện một lần. Học sinh sẽ được yêu cầu đổi mật khẩu khi đăng nhập.`,
     okText:'Đã ghi lại',cancelText:null});
 }
+/* Xoá tài khoản đăng nhập do trường cấp (Edge Function, chế độ delete) TRƯỚC khi xoá dòng học sinh,
+   vì hàm cần dòng đó để biết user_id. Tài khoản email thật không bị xoá. Lỗi thì chỉ cảnh báo, vẫn xoá học sinh. */
+async function dropAccount(pid){
+  if(!HAS_ACCT.has(pid)) return;
+  try{
+    const {error}=await sb.functions.invoke('create-student-account',{body:{profile_id:pid,mode:'delete'}});
+    if(error) throw error;
+    HAS_ACCT.delete(pid);
+  }catch(e){ toast('Chưa xoá được tài khoản đăng nhập của '+pid+'. Học sinh vẫn được xoá.','warn') }
+}
 async function delStudent(pid){
   const ok=await openConfirm({title:'Xoá học sinh này?',body:`Xoá ${plainName(pid)} (${pid}) sẽ xoá cả hồ sơ và TẤT CẢ buổi tập của em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
   if(!ok) return;
+  await dropAccount(pid);
   const a=await sb.from('sessions').delete().eq('profile_id',pid).select();
   const b=await sb.from('students').delete().eq('profile_id',pid).select();
   if(a.error||b.error){ toast('Không xoá được: '+((a.error||b.error).message),'error'); return }
@@ -946,6 +957,7 @@ async function bulkDeleteStudents(ids){
   if(!ids.length) return;
   const ok=await openConfirm({title:'Xoá các học sinh đã chọn?',body:`Xoá ${ids.length} học sinh và TẤT CẢ buổi tập của các em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
   if(!ok) return;
+  for(const id of ids) await dropAccount(id);
   const a=await sb.from('sessions').delete().in('profile_id',ids).select();
   const b=await sb.from('students').delete().in('profile_id',ids).select();
   if(a.error||b.error){ toast('Không xoá được: '+((a.error||b.error).message),'error'); return }

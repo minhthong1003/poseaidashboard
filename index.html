@@ -696,6 +696,7 @@ const searchBox=(id,ph,val)=>`<div class="searchbox">${searchIcon}<input type="t
 const icoDownload='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3H13V13.17L16.59 9.59L18 11L12 17L6 11L7.41 9.59L11 13.17V3Z"/><rect x="4" y="19" width="16" height="2" rx="1"/></svg>';
 const icoTrash='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3H15L16 5H20V7H4V5H8L9 3Z"/><path d="M6 9H18L17 20A2 2 0 0 1 15 22H9A2 2 0 0 1 7 20L6 9Z"/></svg>';
 const icoPlus='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="11" y="4" width="2" height="16" rx="1"/><rect x="4" y="11" width="16" height="2" rx="1"/></svg>';
+const icoKey='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 14A5 5 0 1 1 11.9 8H21V12H19V15H16V12H11.9A5 5 0 0 1 7 14ZM7 10A1 1 0 1 0 7 12A1 1 0 0 0 7 10Z"/></svg>';
 const icoEdit='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21H6.75L17.81 9.94L14.06 6.19L3 17.25ZM20.71 7.04A1 1 0 0 0 20.71 5.63L18.37 3.29A1 1 0 0 0 16.96 3.29L15.13 5.12L18.88 8.87L20.71 7.04Z"/></svg>';
 const icoCheck='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12L3.4 13.4L9 19L21 7L19.6 5.6L9 16.2Z"/></svg>';
 const icoX='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71L12 12.01L5.7 5.71L4.29 7.12L10.59 13.42L4.29 19.72L5.7 21.13L12 14.83L18.3 21.13L19.71 19.72L13.41 13.42L19.71 7.12Z"/></svg>';
@@ -834,10 +835,11 @@ async function fetchSessions(){
   if(error) throw error;
   return (data||[]).map(mapRow).sort((a,b)=>a.sortMs-b.sortMs);
 }
+let HAS_ACCT=new Set();
 async function fetchStudents(){
-  const {data,error}=await sb.from('students').select('profile_id,name');
+  const {data,error}=await sb.from('students').select('profile_id,name,user_id');
   if(error) throw error;
-  const map={};(data||[]).forEach(r=>{map[r.profile_id]=r.name});
+  const map={};HAS_ACCT=new Set();(data||[]).forEach(r=>{map[r.profile_id]=r.name; if(r.user_id) HAS_ACCT.add(r.profile_id)});
   return map;
 }
 /* Lệnh đã gửi xuống máy PoseAI — để giáo viên biết lệnh sửa/xoá đã chạy chưa.
@@ -890,6 +892,29 @@ async function delSession(uuid){
   catch(e){ toast('Đã xoá trên hệ thống, nhưng chưa gửi được lệnh xuống máy PoseAI.','warn') }
   toast('Đã xoá buổi tập.','ok');
   await refreshData();
+}
+/* ===== Cấp tài khoản app cho học sinh (Edge Function create-student-account, chạy bằng khoá service phía server).
+   Tên đăng nhập = mã HS; mật khẩu tạm sinh ngẫu nhiên, chỉ hiện MỘT lần. ===== */
+async function issueAccount(pid){
+  const has=HAS_ACCT.has(pid);
+  const ok=await openConfirm({
+    title:has?'Đặt lại mật khẩu?':'Cấp tài khoản cho học sinh?',
+    body:has?`Tạo mật khẩu tạm mới cho ${plainName(pid)} (${pid}). Mật khẩu cũ sẽ không dùng được nữa.`
+            :`Tạo tài khoản đăng nhập app cho ${plainName(pid)}. Tên đăng nhập là mã HS: ${pid}. Mật khẩu tạm chỉ hiện một lần.`,
+    okText:has?'Đặt lại':'Cấp tài khoản'});
+  if(!ok) return;
+  const {data,error}=await sb.functions.invoke('create-student-account',{body:{profile_id:pid,mode:has?'reset':'create'}});
+  if(error){
+    let msg=error.message;
+    try{ const j=await error.context.json(); if(j&&j.error) msg=j.error }catch(e){}
+    toast('Không cấp được: '+msg,'error'); return;
+  }
+  if(!data||!data.password){ toast('Không nhận được mật khẩu từ hệ thống.','error'); return }
+  HAS_ACCT.add(pid);
+  rerender();
+  await openConfirm({title:'Đã '+(has?'đặt lại mật khẩu':'cấp tài khoản'),
+    body:`Học sinh: ${plainName(pid)}\nTên đăng nhập: ${data.username}\nMật khẩu tạm: ${data.password}\n\nGhi lại ngay, mật khẩu chỉ hiện một lần. Học sinh sẽ được yêu cầu đổi mật khẩu khi đăng nhập.`,
+    okText:'Đã ghi lại',cancelText:null});
 }
 async function delStudent(pid){
   const ok=await openConfirm({title:'Xoá học sinh này?',body:`Xoá ${plainName(pid)} (${pid}) sẽ xoá cả hồ sơ và TẤT CẢ buổi tập của em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
@@ -1287,8 +1312,8 @@ function viewStudents(){
   const theadStu=selAllHead+`${sortTh('Học sinh','name',state.sortStu)}<th></th>${sortTh('Mã HS','id',state.sortStu)}${sortTh('Số buổi','n',state.sortStu)}${sortTh('Điểm TB','a',state.sortStu)}<th>Xu hướng</th>${sortTh('Buổi gần nhất','last',state.sortStu)}`;
   const nameCell=r=>state.editId===r.id
     ? `<div class="name-edit-row"><input type="text" id="editNameInput" value="${esc(plainName(r.id))}" maxlength="60"><button class="name-edit-btn" data-save-name="${esc(r.id)}" title="Lưu">${icoCheck}</button><button class="name-edit-btn" data-cancel-name title="Huỷ">${icoX}</button></div>`
-    : `<b>${stuName(r.id)}</b>`;
-  const actCell=r=>state.editId===r.id?'':`<button class="name-edit-btn" data-edit-name="${esc(r.id)}" title="Sửa tên">${icoEdit}</button><button class="name-edit-btn danger" data-del-student="${esc(r.id)}" title="Xoá học sinh">${icoTrash}</button>`;
+    : `<b>${stuName(r.id)}</b>${HAS_ACCT.has(r.id)?'<span style="margin-left:8px;font-size:11px;color:var(--muted)">có tài khoản</span>':''}`;
+  const actCell=r=>state.editId===r.id?'':`<button class="name-edit-btn" data-edit-name="${esc(r.id)}" title="Sửa tên">${icoEdit}</button><button class="name-edit-btn" data-issue-acct="${esc(r.id)}" title="${HAS_ACCT.has(r.id)?'Đặt lại mật khẩu':'Cấp tài khoản'}">${icoKey}</button><button class="name-edit-btn danger" data-del-student="${esc(r.id)}" title="Xoá học sinh">${icoTrash}</button>`;
   return head('Học sinh',`${DATA.profiles.length} học sinh, ${rows.filter(r=>r.n).length} em có buổi tập trong kỳ. Chọn một dòng để xem chi tiết, bấm biểu tượng bút để sửa tên.`)+`
   <section class="card"><div class="filters" style="margin-bottom:14px">${searchBox('qStu','Tìm theo tên hoặc mã HS…',state.qStu)}<button type="button" id="btnExportStu" class="btn-outline">${icoDownload}Xuất CSV</button><button type="button" id="btnAddStudent" class="btn-outline">${icoPlus}Thêm học sinh</button></div>
   <div id="stuSaveErr" class="field-msg bad"></div>
@@ -1636,6 +1661,8 @@ outer.addEventListener('click',async e=>{
     });
     return;
   }
+  const issueBtn=e.target.closest('[data-issue-acct]');
+  if(issueBtn){ issueAccount(issueBtn.dataset.issueAcct); return }
   const delStuBtn=e.target.closest('[data-del-student]');
   if(delStuBtn){ delStudent(delStuBtn.dataset.delStudent); return }
   const delSeBtn=e.target.closest('[data-del-session]');

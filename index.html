@@ -895,8 +895,16 @@ async function delSession(uuid){
 }
 /* ===== Cấp tài khoản app cho học sinh (Edge Function create-student-account, chạy bằng khoá service phía server).
    Tên đăng nhập = mã HS; mật khẩu tạm sinh ngẫu nhiên, chỉ hiện MỘT lần. ===== */
+/* Hỏi thẳng cloud học sinh đã có tài khoản chưa — không dựa vào HAS_ACCT (có thể cũ sau lần làm mới nền). */
+async function hasAccountNow(pid){
+  const {data,error}=await sb.from('students').select('user_id').eq('profile_id',pid).maybeSingle();
+  if(error) throw error;
+  return !!(data&&data.user_id);
+}
 async function issueAccount(pid){
-  const has=HAS_ACCT.has(pid);
+  let has;
+  try{ has=await hasAccountNow(pid) }catch(e){ toast('Không kiểm tra được trạng thái tài khoản: '+(e.message||e),'error'); return }
+  if(has) HAS_ACCT.add(pid); else HAS_ACCT.delete(pid);
   const ok=await openConfirm({
     title:has?'Đặt lại mật khẩu?':'Cấp tài khoản cho học sinh?',
     body:has?`Tạo mật khẩu tạm mới cho ${plainName(pid)} (${pid}). Mật khẩu cũ sẽ không dùng được nữa.`
@@ -919,7 +927,7 @@ async function issueAccount(pid){
 /* Xoá tài khoản đăng nhập do trường cấp (Edge Function, chế độ delete) TRƯỚC khi xoá dòng học sinh,
    vì hàm cần dòng đó để biết user_id. Tài khoản email thật không bị xoá. Lỗi thì chỉ cảnh báo, vẫn xoá học sinh. */
 async function dropAccount(pid){
-  if(!HAS_ACCT.has(pid)) return;
+  try{ if(!(await hasAccountNow(pid))) return }catch(e){ toast('Không kiểm tra được tài khoản đăng nhập của '+pid+'.','warn'); return }
   try{
     const {error}=await sb.functions.invoke('create-student-account',{body:{profile_id:pid,mode:'delete'}});
     if(error) throw error;

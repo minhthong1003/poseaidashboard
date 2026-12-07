@@ -979,6 +979,27 @@ async function bulkDeleteStudents(ids){
 
 let S=[], CMDS=[], DATA={profiles:[]}, END=0, NEW_IDS=new Set(), lastSync=null, liveOn=false;
 let TEACHER_NAME='', netOffline=false;
+
+/* ===== Vai trò của tài khoản đang đăng nhập, lấy từ hàm my_roles() trên Supabase.
+   staff là mảng {org_id, role}; athlete và children dành cho học sinh / phụ huynh.
+   Web quản lý chỉ dành cho staff — học sinh và phụ huynh dùng app điện thoại. ===== */
+let ROLES={staff:[],athlete:null,children:[]};
+const myRoleSet=()=>new Set((ROLES.staff||[]).map(r=>r&&r.role).filter(Boolean));
+const isAdmin=()=>myRoleSet().has('admin');
+const isStaff=()=>myRoleSet().size>0;
+function roleLabel(){
+  const r=myRoleSet();
+  if(r.has('admin')) return 'Nhà trường';
+  if(r.has('teacher')) return 'Giáo viên';
+  if(r.has('pt')) return 'Huấn luyện viên';
+  return 'Không có quyền';
+}
+async function fetchRoles(){
+  const {data,error}=await sb.rpc('my_roles');
+  if(error) throw error;
+  const r=data||{};
+  return {staff:Array.isArray(r.staff)?r.staff:[],athlete:r.athlete||null,children:Array.isArray(r.children)?r.children:[]};
+}
 const state={view:'tong-quan',range:14,ex:'all',student:null,fEx:'all',fSt:'all',qStu:'',qSe:'',
   sortStu:{col:'n',dir:-1}, sortSe:{col:'sortMs',dir:-1}, pageSe:1,
   useCustom:false, custom:{from:null,to:null}, editId:null,
@@ -1476,7 +1497,7 @@ function renderApp(user){
         <div class="acct-wrap">
           <button id="avatarBtn" title="Tài khoản" aria-haspopup="true" aria-expanded="false">${initial}</button>
           <div id="acctDropdown" role="menu">
-            <div class="acct-user"><span class="nm" id="acctName">${esc(dispName||'Giáo viên')}</span><span class="em">${esc(userEmail)}</span></div>
+            <div class="acct-user"><span class="nm" id="acctName">${esc(dispName||roleLabel())}</span><span class="em">${esc(userEmail)}</span><span class="em" style="opacity:.75;margin-top:3px">Vai trò: ${esc(roleLabel())}</span></div>
             <div class="theme-switch" role="group" aria-label="Giao diện">
               <button class="theme-opt" data-theme="light" title="Sáng" aria-label="Sáng"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/><rect x="11" y="1" width="2" height="4" rx="1"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(45 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(90 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(135 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(180 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(225 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(270 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(315 12 12)"/></svg></button>
               <button class="theme-opt" data-theme="dark" title="Tối" aria-label="Tối"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
@@ -1954,9 +1975,28 @@ function renderLoadError(msg,user){
   document.getElementById('btnRetry').onclick=()=>bootData(user);
   document.getElementById('btnLogout2').onclick=()=>sb.auth.signOut();
 }
+/* Tài khoản học sinh / phụ huynh / người dùng GO đăng nhập Supabase được nhưng không
+   nằm trong org_members nào. Trước đây họ vẫn vào được và thấy giao diện giáo viên rỗng. */
+function renderNoAccess(user){
+  document.getElementById('root-outer').innerHTML=`<div class="center-screen"><div class="login-card" style="text-align:center">
+    <div class="brand" style="justify-content:center">
+      <img class="brand-mark brand-mark-dark" src="img/logo.svg" alt="">
+      <img class="brand-mark brand-mark-light" src="img/logo-light.svg" alt="">
+      <img class="brand-word brand-word-dark" src="img/logo-text.svg" alt="PoseAI">
+      <img class="brand-word brand-word-light" src="img/logo-text-light.svg" alt="PoseAI">
+    </div>
+    <p class="sub">Tài khoản <b>${esc(user.email||'')}</b> không có quyền vào trang quản lý.</p>
+    <p class="sub">Trang này dành cho tài khoản nhà trường và giáo viên. Nếu bạn là học sinh hoặc phụ huynh, hãy dùng ứng dụng PoseAI trên điện thoại.</p>
+    <button id="btnLogout2" type="button" class="btn-ghost" style="margin-top:14px">Đăng xuất</button>
+  </div></div>`;
+  document.getElementById('btnLogout2').onclick=()=>sb.auth.signOut();
+}
 async function bootData(user){
   renderLoading();
   try{
+    /* Đọc vai trò TRƯỚC khi tải dữ liệu — không phải nhân sự thì không dựng bảng điều khiển. */
+    ROLES=await fetchRoles();
+    if(!isStaff()){ renderNoAccess(user); return }
     const [sessions,names,cmds]=await Promise.all([
       fetchSessions(),fetchStudents().catch(()=>({})),fetchCommands().catch(()=>[])
     ]);

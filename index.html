@@ -1479,7 +1479,8 @@ function renderApp(user){
   const initial=esc((dispName||userEmail||'?').trim().charAt(0).toUpperCase());
   const navBtns=`<button class="pill-btn" data-view="tong-quan" style="--pc:var(--c-squat)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Tổng quan</span></button>
     <button class="pill-btn" data-view="hoc-sinh" style="--pc:var(--c-plank)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M9 12.5c-3.5 0-6.5 2.1-6.5 5.3V19h13v-1.2c0-3.2-3-5.3-6.5-5.3Z"/><circle cx="17.5" cy="7.5" r="2.3"/><path d="M17.5 12.2c-.6 0-1.2.07-1.8.2 1.6 1.1 2.6 2.7 2.7 4.6H22v-.8c0-2.4-2-4-4.5-4Z"/></svg><span>Học sinh</span></button>
-    <button class="pill-btn" data-view="buoi-tap" style="--pc:var(--c-pushup)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg><span>Buổi tập</span></button>`;
+    <button class="pill-btn" data-view="buoi-tap" style="--pc:var(--c-pushup)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg><span>Buổi tập</span></button>${isAdmin()?`
+    <a class="pill-btn" href="lop-hoc.html" style="--pc:var(--c-plank);text-decoration:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7h3.2l1.4-2h6.8l1.4 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13.5" r="3.4" fill="#0B1220"/></svg><span>Camera lớp học</span></a>`:''}`;
   outer.innerHTML=`<div class="app">
     <header id="topbar">
       <button class="brand" data-view="tong-quan" aria-label="Về Tổng quan">

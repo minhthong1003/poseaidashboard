@@ -17,7 +17,6 @@
   --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;
   --body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
   --mono:'CousineBold',ui-monospace,'SF Mono',Menlo,monospace;
-  /* giống index.html để hai trang cùng một tông */
   --grad1:#0e2a4aeb; --grad2:#0e2a4acc;
   --ov-04:#ffffff0a; --ov-06:#ffffff0f; --ov-08:#ffffff14; --ov-12:#ffffff1f; --ov-18:#ffffff26;
   --glow-weak:#1BB4B422; --glow-mid:#1BB4B444;
@@ -26,7 +25,6 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--body);position:relative}
-/* Nền web: ảnh bg.webp + quầng sáng accent, copy nguyên từ index.html */
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;
   background:
@@ -35,71 +33,136 @@ body::before{
     url('img/bg.webp') center/cover no-repeat;
 }
 a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* ===== Topbar dạng pill, giống #topbar của index.html ===== */
+/* ===== Topbar, giống #topbar của index.html ===== */
 #topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid transparent;background-image:linear-gradient(color-mix(in srgb,var(--bg2) 88%,transparent),color-mix(in srgb,var(--bg2) 88%,transparent)),linear-gradient(90deg,transparent,var(--accent),transparent);background-origin:border-box;background-clip:padding-box,border-box;backdrop-filter:blur(10px);flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:8px;font:700 20px var(--display);flex:none;background:none;border:0;padding:0;text-align:left;text-decoration:none}
-.brand-mark{height:22px;width:auto;flex:none;display:block}
-.brand-word{height:22px;width:auto;flex:none;display:block}
+.brand{display:flex;align-items:center;gap:8px;flex:none;text-decoration:none}
+.brand-mark,.brand-word{height:22px;width:auto;flex:none;display:block}
 .nav-pill{display:flex;align-items:center;gap:2px;background:var(--bg2);border:1px solid var(--border);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
-.nav-pill a{color:var(--muted);text-decoration:none;font:600 13px var(--display);padding:8px 14px;border-radius:999px;transition:color .15s,background-color .15s;white-space:nowrap}
+.nav-pill a{color:var(--muted);text-decoration:none;font:600 13px var(--display);padding:8px 14px;border-radius:999px;white-space:nowrap}
 .nav-pill a:hover{color:var(--text);background:var(--ov-06)}
 .nav-pill a.on{color:#06141f;background:var(--accent)}
 .who{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+
+main{padding:20px 24px 48px;max-width:1540px;margin:0 auto}
+.pagehead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font:700 25px/1.15 var(--display);margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.5px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,.85fr);gap:20px;align-items:start}
+
+/* ===== Khung camera: phần chính của trang, nên nang hơn moi thu khac ===== */
+.viewer{border:1px solid var(--border);border-radius:18px;overflow:hidden;background:#05070c;box-shadow:0 24px 60px -20px #000000a0}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:12px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.stage{position:relative;width:100%;aspect-ratio:4/3;background:#05070c}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mirror{transform:scaleX(-1)}
+/* so lieu nam tren chinh hinh anh, vi chung noi ve hinh anh do */
+.readout{position:absolute;left:0;right:0;bottom:0;display:flex;gap:22px;padding:11px 16px;background:linear-gradient(180deg,transparent,#04060ad9 55%);backdrop-filter:blur(2px)}
+.readout div{display:flex;align-items:baseline;gap:7px}
+.readout b{font:700 20px var(--mono);line-height:1}
+.readout span{color:#b9c9d4;font-size:12px}
+.stage .veil{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:var(--muted);font-size:14px;background:#05070cd0}
+.stage .veil span{max-width:46ch;line-height:1.6}
+
+/* ===== Dai nhac hieu chuan: loi mat ca buoi quay 08/12 nen phai that ro ===== */
+.callout{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 0;padding:13px 16px;border:1px solid var(--mid);border-radius:13px;background:#F2B5441a}
+.callout p{margin:0;font-size:13.5px;flex:1;min-width:220px}
+.callout.hid{display:none}
+
+.msg{color:var(--mid);font-size:13px;margin:12px 0 0;min-height:0}
+.note{color:var(--muted);font-size:12.5px;margin:10px 0 0;line-height:1.55}
+
+/* ===== Bang theo doi tung cho ngoi ===== */
+.panel{border:1px solid var(--border);border-radius:16px;background:linear-gradient(180deg,var(--grad1),var(--grad2));box-shadow:0 8px 24px -6px rgba(0,0,0,.35),inset 0 1px 0 var(--ov-04)}
+.panel>h2{font:700 15px var(--display);margin:0;padding:15px 17px 0;letter-spacing:-.005em}
+.panel>.body{padding:13px 17px 17px}
+.seat{padding:13px 0;border-top:1px solid var(--border)}
+.seat:first-child{border-top:0;padding-top:4px}
+.seat .top{display:flex;align-items:baseline;gap:10px;margin-bottom:11px}
+.seat .nm{font:700 15px var(--display);flex:none}
+.seat .state{margin-left:auto;font-size:13px;font-weight:600;text-align:right}
+.seat.ok .state{color:var(--good)}
+.seat.warn .state{color:var(--bad)}
+.seat.uncal .state{color:var(--mid)}
+.seat.empty{opacity:.45}
+.seat.empty .state{color:var(--muted);font-weight:400}
+
+/* ===== Thuoc do lech: vach moc o 1/3, vach nguong o 2/3, vung vuot nguong to mau
+   Day la hinh anh dung nhat cho cach do cua trang: lech so voi moc rieng tung nguoi,
+   co mot diem bat loi. Nhin la biet dang cach nguong bao xa. ===== */
+.gauge{display:grid;grid-template-columns:52px 1fr 62px;align-items:center;gap:11px;margin-bottom:7px}
+.gauge .gl{color:var(--muted);font-size:12.5px}
+.gauge .gv{font:700 13.5px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;height:16px;border-radius:5px;background:var(--ov-06);overflow:hidden}
+.track .trip{position:absolute;top:0;bottom:0;left:66.667%;right:0;background:#eb3a3a1f}
+.track .zero{position:absolute;top:0;bottom:0;left:33.333%;width:1px;background:var(--ov-18)}
+.track .mark{position:absolute;top:0;bottom:0;left:66.667%;width:2px;background:var(--muted)}
+.track .fill{position:absolute;top:3px;bottom:3px;border-radius:3px;background:var(--accent)}
+.track .fill.over{background:var(--bad)}
+.track .fill.under{background:var(--good)}
+.gauge.dim .gv,.gauge.dim .gl{color:var(--muted);opacity:.7}
+
+/* dem thoi gian tien tot ghi nhan — cho thay quy tac 15 giay, truoc day hoan toan vo hinh */
+.dwell{display:grid;grid-template-columns:1fr 78px;align-items:center;gap:11px;margin-top:10px}
+.dwell .bar{height:5px;border-radius:3px;background:var(--ov-08);overflow:hidden}
+.dwell .bar i{display:block;height:100%;background:var(--bad)}
+.dwell .t{font:700 12px var(--mono);color:var(--bad);text-align:right;font-variant-numeric:tabular-nums}
+
+/* ===== Hai cong cu: gap vao ngan, vi khong phai thu xem hang ngay ===== */
+details.tool{border:1px solid var(--border);border-radius:14px;background:var(--ov-04);margin-top:14px}
+details.tool>summary{cursor:pointer;padding:13px 16px;font:700 14px var(--display);list-style:none;display:flex;align-items:center;gap:9px}
+details.tool>summary::-webkit-details-marker{display:none}
+details.tool>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+details.tool[open]>summary::before{transform:rotate(45deg)}
+details.tool>summary .hint{margin-left:auto;font:400 12.5px var(--body);color:var(--muted)}
+details.tool>.inner{padding:2px 16px 16px}
+
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+button,select,input{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 13px}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button:hover:not(:disabled){background:var(--ov-12)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06141f}
+button.primary:hover:not(:disabled){filter:brightness(1.1);background:var(--accent)}
+button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+button.rec:hover:not(:disabled){background:var(--bad);filter:brightness(1.1)}
+.thr{display:grid;grid-template-columns:1fr auto;gap:9px 12px;align-items:center;font-size:13.5px}
+.thr input{width:94px;padding:6px 9px;font-family:var(--mono);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+.chips button{font-size:12.5px;padding:6px 11px;font-family:var(--mono)}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#06141f}
+.labin{flex:1;min-width:160px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font:600 12.5px var(--body);font-weight:600}
+td.mono{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:26px 24px;box-shadow:var(--shadow)}
+.hid{display:none}
+
+@media(max-width:1040px){
+  /* tren man hep, thu tu doc phai la: xem camera -> ai dang ngoi sai -> da ghi gi,
+     cong cu va ghi chu xuong duoi. display:contents de xep lai ma khong doi HTML. */
+  .layout{display:flex;flex-direction:column;gap:16px}
+  .layout>div{display:contents}
+  .viewer{order:1} #calBar{order:2} .msg{order:3}
+  #seatPanel{order:4;margin-bottom:0!important} #evPanel{order:5}
+  #modeNote{order:6} details.tool{order:7} #privacyNote{order:8}
+}
 @media(max-width:760px){
   #topbar{padding:10px 14px;gap:10px}
   .brand-mark,.brand-word{height:18px}
   .nav-pill a{padding:7px 11px;font-size:12px}
   .who{display:none}
+  main{padding:16px 14px 40px}
+  h1{font-size:21px}
+  .readout{gap:14px;padding:9px 12px}
+  .readout b{font-size:16px}
 }
-
-h1{font:700 17px var(--display);margin:0;letter-spacing:.01em}
-.sub{color:var(--muted);font-size:13px;margin:0}
-.spacer{flex:1}
-main{padding:18px;max-width:1500px;margin:0 auto}
-.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px;align-items:start}
-@media(max-width:1000px){.grid{grid-template-columns:1fr}}
-.card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:18px 20px;min-width:0;box-shadow:0 8px 24px -6px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.18),inset 0 1px 0 var(--ov-04)}
-.card h2{font:700 13px var(--display);margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
-.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.mirror{transform:scaleX(-1)}
-.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-button,select,input{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 13px}
-button{cursor:pointer;font-weight:600;font-size:14px}
-button:hover:not(:disabled){background:var(--ov-12)}
-button:disabled{opacity:.45;cursor:default}
-button.primary{background:var(--accent);border-color:var(--accent);color:#06141f}
-button.primary:hover:not(:disabled){filter:brightness(1.1);background:var(--accent)}
-button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
-.hud{display:flex;gap:10px;margin:12px 0 0;flex-wrap:wrap}
-.hud div{flex:1;min-width:92px;background:var(--ov-06);border-radius:10px;padding:8px 11px}
-.hud b{display:block;font:700 19px var(--mono)}
-.hud span{color:var(--muted);font-size:11.5px}
-.note{color:var(--muted);font-size:12.5px;margin:10px 0 0;line-height:1.5}
-.slot{border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin-bottom:9px;border-left-width:4px}
-.slot.good{border-left-color:var(--good)}
-.slot.bad{border-left-color:var(--bad)}
-.slot.off{border-left-color:var(--border);opacity:.5}
-.slot.uncal{border-left-color:var(--mid)}
-.slot .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.slot .nm{font:700 14px var(--display)}
-.slot .st{font-size:12.5px;color:var(--muted)}
-.slot .st.bad{color:var(--bad);font-weight:600}
-.slot .mt{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font:400 11.5px var(--mono);color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--border)}
-th{color:var(--muted);font:600 11.5px var(--display);text-transform:uppercase;letter-spacing:.04em}
-td.mono{font-family:var(--mono);font-size:12px}
-.thr{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;font-size:13px}
-.thr input{width:92px;padding:6px 9px;font-family:var(--mono);font-size:13px}
-.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.msg{color:var(--mid);font-size:13px;min-height:20px;margin:10px 0 0}
-.hid{display:none}
-.labin{flex:1;min-width:150px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.chips button{font-size:12px;padding:6px 10px;font-weight:600}
-.chips button.on{background:var(--accent);border-color:var(--accent);color:#06141f}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -196,24 +259,25 @@ $('root').innerHTML=`
   <span class="who">${esc(who)}</span>
 </div>
 <main>
-  <div style="margin-bottom:16px">
+  <div class="pagehead">
     <h1>Camera lớp học</h1>
-    <p class="sub">Theo dõi tư thế ngồi · bản demo chạy bằng camera máy tính</p>
+    <p class="sub">Theo dõi tư thế ngồi bằng camera máy tính, thay cho hệ thống camera của trường chưa lắp</p>
   </div>
-  <div class="grid">
+
+  <div class="layout">
   <div>
-    <div class="card">
-      <div class="row">
-        <select id="viewmode">
+    <div class="viewer">
+      <div class="toolbar">
+        <select id="viewmode" aria-label="Góc camera">
           <option value="front">Camera nhìn thẳng</option>
           <option value="side">Camera nhìn ngang</option>
         </select>
-        <select id="cam"></select>
-        <select id="model">
+        <select id="cam" aria-label="Chọn camera"></select>
+        <select id="model" aria-label="Mô hình nhận tư thế">
           <option value="full" selected>Model đủ (full)</option>
           <option value="lite">Model nhẹ (lite)</option>
         </select>
-        <select id="nmax">
+        <select id="nmax" aria-label="Số chỗ ngồi">
           <option value="1">1 chỗ</option>
           <option value="2">2 chỗ</option>
           <option value="3">3 chỗ</option>
@@ -226,68 +290,81 @@ $('root').innerHTML=`
         <button id="start" class="primary">Bật camera</button>
         <button id="stop" disabled>Dừng</button>
       </div>
-      <div class="stage"><video id="v" playsinline muted></video><canvas id="c"></canvas></div>
-      <div class="hud">
-        <div><b id="fps">0</b><span>khung hình/giây</span></div>
-        <div><b id="ndet">0</b><span>người trong khung</span></div>
-        <div><b id="nbad">0</b><span>đang ngồi sai</span></div>
-        <div><b id="nev">0</b><span>lần ghi nhận</span></div>
+      <div class="stage">
+        <video id="v" playsinline muted></video>
+        <canvas id="c"></canvas>
+        <div class="veil" id="veil"><span>Bấm <b>Bật camera</b> để bắt đầu. Hình ảnh xử lý ngay trong trình duyệt này.</span></div>
+        <div class="readout">
+          <div><b id="fps">0</b><span>khung/giây</span></div>
+          <div><b id="ndet">0</b><span>người</span></div>
+          <div><b id="nbad">0</b><span>đang sai</span></div>
+          <div><b id="nev">0</b><span>đã ghi</span></div>
+        </div>
       </div>
-      <p class="msg" id="msg"></p>
-      <p class="note" id="modeNote"></p>
-      <p class="note"><b>Hình ảnh không rời khỏi máy này.</b> Việc nhận tư thế chạy hẳn trong trình duyệt, không có khung hình nào được gửi lên máy chủ. Bản này chưa ghi dữ liệu lên cloud — các lần ghi nhận chỉ nằm trong bảng bên cạnh cho tới khi bạn tải về.</p>
     </div>
 
-    <div class="card" style="margin-top:18px">
-      <h2>Ghi dữ liệu để dựng ngưỡng</h2>
-      <div class="chips" id="chips"></div>
-      <div class="row">
-        <input id="lab" class="labin" placeholder="Nhãn hiện tại, ví dụ: ngoi_thang">
-        <button id="rec">Bắt đầu ghi log</button>
-        <button id="rawcsv" disabled>Tải CSV thô</button>
-        <button id="rawclr" disabled>Xoá log</button>
-      </div>
-      <p class="note">Bảng "Lần ghi nhận" bên cạnh xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC/Youden ra ngưỡng thật được. Cách làm: chọn nhãn → bấm ghi → ngồi đúng kiểu đó khoảng 30 giây → đổi nhãn → làm tiếp. Xong thì tải CSV.</p>
-      <p class="note" id="rawNote"></p>
+    <div class="callout hid" id="calBar">
+      <p id="calibNote">Ngồi thẳng rồi bấm hiệu chuẩn. Chưa có mốc thì trang không chấm được tư thế và không ghi log được.</p>
+      <button id="calib" class="primary" disabled>Hiệu chuẩn 10 giây</button>
     </div>
+
+    <p class="msg" id="msg"></p>
+    <p class="note" id="modeNote"></p>
+
+    <details class="tool">
+      <summary>Ngưỡng chấm <span class="hint">sửa được ngay, áp dụng tức thì</span></summary>
+      <div class="inner">
+        <div class="thr" id="thrFront">
+          <span>Vai lệch quá (độ)</span><input type="number" id="thTilt" value="8" step="1" min="1">
+          <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.25" step="0.05" min="0.05">
+          <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.25" step="0.05" min="0.05">
+          <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.18" step="0.02" min="1.02">
+        </div>
+        <div class="thr hid" id="thrSide">
+          <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
+          <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="6" step="1" min="2">
+        </div>
+        <div class="thr" style="margin-top:9px">
+          <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
+        </div>
+        <p class="note"><b>Góc ngang đã có dữ liệu chống lưng</b> (buổi quay 08/12/2026, 1.290 khung, một đối tượng): thân 12° bắt 96,9% và không báo nhầm lần nào; đầu hạ từ 12° về 6° để bắt 92–95% mà vẫn 0% báo nhầm. <b>Bốn ngưỡng góc thẳng vẫn là số phỏng đoán</b> — buổi quay góc thẳng 08/12 không dùng được vì lớp đối chứng chỉ có 32 khung.</p>
+      </div>
+    </details>
+
+    <details class="tool">
+      <summary>Ghi dữ liệu để dựng ngưỡng <span class="hint" id="rawHint">chưa ghi dòng nào</span></summary>
+      <div class="inner">
+        <div class="chips" id="chips"></div>
+        <div class="row" style="margin-bottom:4px">
+          <input id="lab" class="labin" placeholder="Nhãn hiện tại, ví dụ: ngoi_thang">
+          <button id="rec">Bắt đầu ghi log</button>
+          <button id="rawcsv" disabled>Tải CSV thô</button>
+          <button id="rawclr" disabled>Xoá log</button>
+        </div>
+        <p class="note">Bảng lần ghi nhận bên cạnh xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC ra ngưỡng thật được. Cách làm: hiệu chuẩn xong, chọn nhãn, bấm ghi, ngồi đúng kiểu đó khoảng 60 giây, rồi đổi nhãn.</p>
+        <p class="note" id="rawNote"></p>
+      </div>
+    </details>
+
+    <p class="note" id="privacyNote"><b>Hình ảnh không rời khỏi máy này.</b> Việc nhận tư thế chạy hẳn trong trình duyệt, không có khung hình nào được gửi lên máy chủ. Bản này chưa ghi dữ liệu lên cloud — các lần ghi nhận chỉ nằm trong bảng bên cạnh cho tới khi bạn tải về.</p>
   </div>
 
   <div>
-    <div class="card" style="margin-bottom:18px">
+    <div class="panel" id="seatPanel" style="margin-bottom:20px">
       <h2>Từng chỗ ngồi</h2>
-      <div class="row">
-        <button id="calib" disabled>Hiệu chuẩn 10 giây</button>
-        <span class="sub" id="calibNote">Ngồi thẳng rồi bấm</span>
-      </div>
-      <div id="slots"><p class="sub">Chưa bật camera.</p></div>
+      <div class="body" id="slots"><p class="sub">Chưa bật camera.</p></div>
     </div>
 
-    <div class="card" style="margin-bottom:18px">
-      <h2>Ngưỡng chấm (đang là số phỏng đoán)</h2>
-      <div class="thr" id="thrFront">
-        <span>Vai lệch quá (độ)</span><input type="number" id="thTilt" value="8" step="1" min="1">
-        <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.25" step="0.05" min="0.05">
-        <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.25" step="0.05" min="0.05">
-        <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.18" step="0.02" min="1.02">
-      </div>
-      <div class="thr hid" id="thrSide">
-        <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
-        <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="12" step="1" min="2">
-      </div>
-      <div class="thr" style="margin-top:8px">
-        <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
-      </div>
-      <p class="note">Các con số này <b>chưa có dữ liệu chống lưng</b>, mới là điểm khởi đầu để chỉnh. Ngưỡng không lấy từ y văn được: y văn đo góc tuyệt đối từ mốc C7, còn trang này đo độ lệch so với mốc hiệu chuẩn riêng từng người — hai đại lượng không chuyển đổi được.</p>
-    </div>
-
-    <div class="card">
+    <div class="panel" id="evPanel">
       <h2>Lần ghi nhận</h2>
-      <div class="row">
-        <button id="csv" disabled>Tải CSV</button>
-        <button id="clr" disabled>Xoá danh sách</button>
-      </div>
-      <div style="max-height:320px;overflow:auto">
-        <table><thead><tr><th>Lúc</th><th>Chỗ</th><th>Kiểu</th><th>Giây</th></tr></thead><tbody id="evb"></tbody></table>
+      <div class="body">
+        <div class="row" style="margin-bottom:12px">
+          <button id="csv" disabled>Tải CSV</button>
+          <button id="clr" disabled>Xoá danh sách</button>
+        </div>
+        <div style="max-height:340px;overflow:auto">
+          <table><thead><tr><th>Lúc</th><th>Chỗ</th><th>Kiểu</th><th>Giây</th></tr></thead><tbody id="evb"></tbody></table>
+        </div>
       </div>
     </div>
   </div>
@@ -354,7 +431,7 @@ function applyMode(){
   $('modeNote').innerHTML=MODE_NOTE[mode()];
   /* Hai chế độ đo hai bộ chỉ số khác nhau nên mốc hiệu chuẩn cũ hết nghĩa */
   if(slots.length){
-    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]});
+    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]; s.signRun=0});
     $('calibNote').textContent='Đổi góc camera rồi — cần hiệu chuẩn lại';
   }
 }
@@ -402,7 +479,7 @@ $('start').onclick=async()=>{
     try{ landmarker=await createLandmarker('GPU',n); }
     catch(e){ landmarker=await createLandmarker('CPU',n); onCpu=true; }
 
-    slots=Array.from({length:n},()=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0}));
+    slots=Array.from({length:n},()=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0,signRun:0}));
     renderSlots([]);
     running=true; lastVideoT=-1; lastProc=0; stamps.length=0;
     $('stop').disabled=false; $('calib').disabled=false;
@@ -448,6 +525,12 @@ $('csv').onclick=()=>{
 
 /* ===== Log chỉ số thô ===== */
 $('rec').onclick=()=>{
+  /* Buoi quay 08/12/2026 mat gan het gia tri vi ghi log khi chua hieu chuan:
+     khong co moc thi moi cot *_lech rong, va huong mat chua duoc chot. */
+  if(!logging && !slots.some(s=>s&&s.base)){
+    msg('Chưa hiệu chuẩn nên không ghi log được. Bấm "Hiệu chuẩn 10 giây" trước — không có mốc thì mọi cột lệch sẽ rỗng và dữ liệu không dùng để dựng ngưỡng được.');
+    return;
+  }
   logging=!logging;
   $('rec').textContent=logging?'Dừng ghi log':'Bắt đầu ghi log';
   $('rec').classList.toggle('rec',logging);
@@ -458,7 +541,7 @@ $('rawcsv').onclick=()=>{
   const head=['thoi_diem','goc_camera','cho_ngoi','nhan',
     'vai_raw','vai_m','vai_lech','cui_raw','cui_m','cui_lech',
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
-    'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech',
+    'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
     'hip_ok','fps','co_bao','da_hieu_chuan'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
@@ -467,7 +550,7 @@ $('rawcsv').onclick=()=>{
     num(r.leanRaw,3),num(r.lean,3),num(r.leanD,3),
     num(r.sw,1),num(r.near,3),
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
-    num(r.headRaw,2),num(r.head,2),num(r.headD,2),
+    num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
     r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0
   ])),'poseai_chiso_tho_');
 };
@@ -486,6 +569,9 @@ function renderRawNote(){
   $('rawNote').innerHTML=rawLog.length
     ? (logging?'<b>Đang ghi.</b> ':'')+'Đã có <b>'+rawLog.length+'</b> dòng — '+esc(parts.join(' · '))
     : (logging?'<b>Đang ghi.</b> Chưa có dòng nào (cần có người trong khung).':'');
+  if($('rawHint')) $('rawHint').textContent=logging
+    ? ('đang ghi · '+rawLog.length+' dòng')
+    : (rawLog.length?(rawLog.length+' dòng đã ghi'):'chưa ghi dòng nào');
 }
 renderRawNote();
 
@@ -586,9 +672,13 @@ function smoothAndSign(people){
       /* hướng mặt: ưu tiên bản đã chốt; chưa có thì lấy trung vị các khung gần đây */
       let fs=(st.base&&st.base.sign)||null;
       if(!fs){
-        const good=H.filter(r=>r.fc>=0.08).map(r=>r.fg);
-        const m=med(good.length?good:H.map(r=>r.fg));
-        fs=(m==null||m>=0)?1:-1;
+        /* Chua hieu chuan: giu dau cu, chi doi khi CA cua so dong thuan va du ro.
+           Ban 08/12 lay trung vi nen van con 24/1290 khung bi dao dau. */
+        const good=H.filter(r=>r.fc>=0.15).map(r=>r.fg);
+        const sum=good.reduce((a,b)=>a+b,0);
+        if(good.length>=Math.ceil(H.length*0.6) && Math.abs(sum)===good.length) st.signRun=good[0];
+        if(!st.signRun){ const m=med(H.map(r=>r.fg)); st.signRun=(m==null||m>=0)?1:-1; }
+        fs=st.signRun;
       }
       p.faceSign=fs;
       const rt=med(H.map(r=>r.rawTrunk)), rh=med(H.map(r=>r.rawHead));
@@ -716,6 +806,7 @@ function logRaw(people){
       sw:p.sw, near:(b&&b.sw)?p.swS/b.sw:null,
       trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
       headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
+      dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
       hipOK:!!p.hipOK
     });
   }
@@ -774,37 +865,84 @@ function draw(people){
 
 /* ===== Bảng bên phải ===== */
 const sgn=v=>(v>=0?'+':'');
-function metricsHTML(p,base){
-  if(p.side){
-    const h = base&&base.head!=null&&p.head!=null ? p.head-base.head : p.head;
-    const t = (base&&base.trunk!=null&&p.trunk!=null) ? p.trunk-base.trunk : p.trunk;
-    const hs = h==null?'—':(base?sgn(h):'')+h.toFixed(1)+'°';
-    const ts = !p.hipOK ? 'không thấy hông' : (t==null?'—':(base?sgn(t):'')+t.toFixed(1)+'°');
-    return `<span>đầu ${hs}</span><span>thân ${ts}</span>`;
+
+/* Thuoc do lech. Vach moc (0 hoac 1,0) nam o 1/3 track, vach nguong o 2/3,
+   phan con lai la vung vuot nguong. Nhin la biet dang cach nguong bao xa,
+   thay vi phai doc con so roi tu so trong dau. */
+function gauge(label,value,zero,thr,unit,dec){
+  const t=thr-zero;
+  if(value==null||isNaN(value)||!(t>0)){
+    return `<div class="gauge dim"><span class="gl">${esc(label)}</span>`
+      + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i></span>`
+      + `<span class="gv">—</span></div>`;
   }
-  if(!base) return `<span>vai ${num(p.tilt,1)}°</span><span>cúi ${num(p.drop,2)}</span><span>nghiêng ${num(p.lean,2)}</span>`;
-  return `<span>vai ${sgn(p.tilt-base.tilt)}${(p.tilt-base.tilt).toFixed(1)}°</span>`
-       + `<span>cúi ${sgn(p.drop-base.drop)}${(p.drop-base.drop).toFixed(2)}</span>`
-       + `<span>nghiêng ${(p.lean-base.lean).toFixed(2)}</span>`
-       + `<span>gần ×${(p.swS/base.sw).toFixed(2)}</span>`;
+  const rel=value-zero;
+  const pos=Math.max(0,Math.min(100,(rel+t)/(3*t)*100));
+  const z=100/3, lo=Math.min(z,pos), hi=Math.max(z,pos);
+  const over=rel>t;
+  const txt=(unit==='x')
+    ? '×'+value.toFixed(dec)
+    : sgn(rel)+rel.toFixed(dec)+unit;
+  return `<div class="gauge"><span class="gl">${esc(label)}</span>`
+    + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i>`
+    + `<i class="fill ${over?'over':'under'}" style="left:${lo.toFixed(2)}%;width:${(hi-lo).toFixed(2)}%"></i></span>`
+    + `<span class="gv" style="${over?'color:var(--bad)':''}">${txt}</span></div>`;
+}
+
+function gaugesHTML(p,base){
+  const T=th();
+  if(p.side){
+    const hipLost = !p.hipOK;
+    let out=gauge('thân', (base&&base.trunk!=null&&p.trunk!=null)?p.trunk-base.trunk:null, 0, T.trunk, '°', 1);
+    if(hipLost){
+      out=`<div class="gauge dim"><span class="gl">thân</span>`
+        + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i></span>`
+        + `<span class="gv" style="font-size:11px">không thấy hông</span></div>`;
+    }
+    out+=gauge('đầu', (base&&base.head!=null&&p.head!=null)?p.head-base.head:null, 0, T.head, '°', 1);
+    return out;
+  }
+  return gauge('vai', (base&&base.tilt!=null&&p.tilt!=null)?p.tilt-base.tilt:null, 0, T.tilt, '°', 1)
+       + gauge('cúi', (base&&base.drop!=null&&p.drop!=null)?p.drop-base.drop:null, 0, T.drop, '', 2)
+       + gauge('nghiêng', (base&&base.lean!=null&&p.lean!=null)?Math.abs(p.lean-base.lean):null, 0, T.lean, '', 2)
+       + gauge('gần', (base&&base.sw&&p.swS!=null)?p.swS/base.sw:null, 1, T.near, 'x', 2);
+}
+
+/* Khi chua hieu chuan thi do lech khong co nghia gi, nen chi hien so tho */
+function rawHTML(p){
+  const f=(l,v,d,u)=>`<div class="gauge dim"><span class="gl">${l}</span>`
+    + `<span class="gv" style="grid-column:2/4;text-align:left">${v==null?'—':num(v,d)+(u||'')}</span></div>`;
+  return p.side
+    ? f('thân',p.trunk,1,'\u00b0')+f('đầu',p.head,1,'\u00b0')
+    : f('vai',p.tilt,1,'\u00b0')+f('cúi',p.drop,2,'')+f('nghiêng',p.lean,2,'');
 }
 
 function renderSlots(people){
-  const byslot={}; people.forEach(p=>byslot[p.slot]=p);
-  $('slots').innerHTML=slots.map((st,i)=>{
-    const p=byslot[i];
-    if(!p) return `<div class="slot off"><div class="hd"><span class="nm">Chỗ ${i+1}</span><span class="st">Không có ai</span></div></div>`;
-    if(!st.base) return `<div class="slot uncal"><div class="hd"><span class="nm">Chỗ ${i+1}</span><span class="st">Chưa hiệu chuẩn</span></div>
-      <div class="mt">${metricsHTML(p,null)}</div></div>`;
-    const bad=p.inBad;
-    const secs=st.badSince!=null?(((st.lastBadAt||performance.now())-st.badSince)/1000).toFixed(0):0;
-    return `<div class="slot ${bad?'bad':'good'}">
-      <div class="hd"><span class="nm">Chỗ ${i+1}</span>
-        <span class="st ${bad?'bad':''}">${bad?esc(p.bad.join(', '))+' · '+secs+'s':'Ngồi đúng'}</span></div>
-      <div class="mt">${metricsHTML(p,st.base)}</div></div>`;
-  }).join('');
-}
+  if($('veil')) $('veil').classList.toggle('hid',!!running);
+  const anyCal=slots.some(s=>s&&s.base);
+  if($('calBar')) $('calBar').classList.toggle('hid',!running||anyCal&&!calibUntil);
 
+  const byslot={}; people.forEach(p=>byslot[p.slot]=p);
+  const T=th(), now=performance.now();
+  $('slots').innerHTML=slots.length?slots.map((st,i)=>{
+    const p=byslot[i];
+    if(!p) return `<div class="seat empty"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Không có ai</span></div></div>`;
+    if(!st.base) return `<div class="seat uncal"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Chưa hiệu chuẩn</span></div>${rawHTML(p)}</div>`;
+    const bad=p.inBad;
+    let dwell='';
+    if(bad && st.badSince!=null){
+      const el=((st.lastBadAt||now)-st.badSince)/1000;
+      const pct=Math.max(0,Math.min(100,el/Math.max(1,T.dwell)*100));
+      dwell=`<div class="dwell"><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span>`
+        + `<span class="t">${el.toFixed(0)} / ${T.dwell}s</span></div>`;
+    }
+    return `<div class="seat ${bad?'warn':'ok'}"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">${bad?esc(p.bad.join(', ')):'Ngồi đúng'}</span></div>`
+      + gaugesHTML(p,st.base)+dwell+`</div>`;
+  }).join(''):'<p class="sub">Chưa bật camera.</p>';
+}
 function renderEvents(){
   $('nev').textContent=events.length;
   $('csv').disabled=$('clr').disabled=!events.length;

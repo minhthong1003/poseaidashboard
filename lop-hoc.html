@@ -11,28 +11,55 @@
 @font-face{font-family:'SFUHelveticaLight';src:url('font/%239Slide03%20SFUHelveticaLight.ttf') format('truetype');font-weight:300;font-style:normal;font-display:swap}
 @font-face{font-family:'CousineBold';src:url('font/%239Slide03%20Cousine%20Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
 :root{
-  --bg:#080b13; --surface:#0e2a4a; --surface2:#133758;
+  --bg:#080b13; --bg2:#0B1220; --surface:#0e2a4a; --surface2:#133758;
   --accent:#1BB4B4; --text:#F2FAFA; --muted:#7C93A6; --border:#1C3D5E;
   --good:#47ce42; --mid:#F2B544; --bad:#eb3a3a;
   --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;
   --body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
   --mono:'CousineBold',ui-monospace,'SF Mono',Menlo,monospace;
-  --ov-06:#ffffff0f; --ov-12:#ffffff1f;
+  /* giống index.html để hai trang cùng một tông */
+  --grad1:#0e2a4aeb; --grad2:#0e2a4acc;
+  --ov-04:#ffffff0a; --ov-06:#ffffff0f; --ov-08:#ffffff14; --ov-12:#ffffff1f; --ov-18:#ffffff26;
+  --glow-weak:#1BB4B422; --glow-mid:#1BB4B444;
+  --shadow:0 16px 40px -12px #00000080;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--body)}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--body);position:relative}
+/* Nền web: ảnh bg.webp + quầng sáng accent, copy nguyên từ index.html */
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;
+  background:
+    linear-gradient(180deg,rgba(5,7,12,.3),rgba(5,7,12,.72)),
+    radial-gradient(1200px 600px at 80% -10%,var(--glow-weak),transparent 60%),
+    url('img/bg.webp') center/cover no-repeat;
+}
 a{color:var(--accent)}
-header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
-header .brand{display:flex;align-items:center;gap:9px;text-decoration:none}
-header .brand img{height:26px}
+
+/* ===== Topbar dạng pill, giống #topbar của index.html ===== */
+#topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid transparent;background-image:linear-gradient(color-mix(in srgb,var(--bg2) 88%,transparent),color-mix(in srgb,var(--bg2) 88%,transparent)),linear-gradient(90deg,transparent,var(--accent),transparent);background-origin:border-box;background-clip:padding-box,border-box;backdrop-filter:blur(10px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font:700 20px var(--display);flex:none;background:none;border:0;padding:0;text-align:left;text-decoration:none}
+.brand-mark{height:22px;width:auto;flex:none;display:block}
+.brand-word{height:22px;width:auto;flex:none;display:block}
+.nav-pill{display:flex;align-items:center;gap:2px;background:var(--bg2);border:1px solid var(--border);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.nav-pill a{color:var(--muted);text-decoration:none;font:600 13px var(--display);padding:8px 14px;border-radius:999px;transition:color .15s,background-color .15s;white-space:nowrap}
+.nav-pill a:hover{color:var(--text);background:var(--ov-06)}
+.nav-pill a.on{color:#06141f;background:var(--accent)}
+.who{color:var(--muted);font-size:13px}
+@media(max-width:760px){
+  #topbar{padding:10px 14px;gap:10px}
+  .brand-mark,.brand-word{height:18px}
+  .nav-pill a{padding:7px 11px;font-size:12px}
+  .who{display:none}
+}
+
 h1{font:700 17px var(--display);margin:0;letter-spacing:.01em}
 .sub{color:var(--muted);font-size:13px;margin:0}
 .spacer{flex:1}
 main{padding:18px;max-width:1500px;margin:0 auto}
 .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px;align-items:start}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
-.card{background:linear-gradient(180deg,#0e2a4aeb,#0e2a4acc);border:1px solid var(--border);border-radius:16px;padding:16px}
+.card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:18px 20px;min-width:0;box-shadow:0 8px 24px -6px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.18),inset 0 1px 0 var(--ov-04)}
 .card h2{font:700 13px var(--display);margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -44,6 +71,7 @@ button:hover:not(:disabled){background:var(--ov-12)}
 button:disabled{opacity:.45;cursor:default}
 button.primary{background:var(--accent);border-color:var(--accent);color:#06141f}
 button.primary:hover:not(:disabled){filter:brightness(1.1);background:var(--accent)}
+button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
 .hud{display:flex;gap:10px;margin:12px 0 0;flex-wrap:wrap}
 .hud div{flex:1;min-width:92px;background:var(--ov-06);border-radius:10px;padding:8px 11px}
 .hud b{display:block;font:700 19px var(--mono)}
@@ -68,6 +96,10 @@ td.mono{font-family:var(--mono);font-size:12px}
 .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .msg{color:var(--mid);font-size:13px;min-height:20px;margin:10px 0 0}
 .hid{display:none}
+.labin{flex:1;min-width:150px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{font-size:12px;padding:6px 10px;font-weight:600}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#06141f}
 </style>
 </head>
 <body>
@@ -85,14 +117,31 @@ td.mono{font-family:var(--mono);font-size:12px}
 
    HAI CHẾ ĐỘ GÓC CAMERA, đo hai bộ chỉ số khác hẳn nhau:
    - Nhìn thẳng: vai lệch, cúi gằm, nghiêng người, chồm tới gần.
-   - Nhìn ngang: đổ người về trước, đầu chồm tới — hai thứ gần với "ngồi gù"
-     nhất mà camera đo được.
+   - Nhìn ngang: gù/đổ người về trước, đầu chồm tới.
 
    GIỚI HẠN PHẢI NHỚ: BlazePose không có điểm khớp nào từ vai (11,12) xuống
    hông (23,24), nên KHÔNG đo được độ cong cột sống. Mọi chỉ số ở đây là dấu
    hiệu gián tiếp của ngồi sai, không phải phép đo cột sống.
    Góc tai–vai ở đây KHÔNG phải CVA trong y văn (CVA đo từ đốt sống C7, mô
    hình này không có C7), nên không dùng được ngưỡng 48 độ của các bài báo.
+   Gù lưng và đổ cả người về trước cho ra CÙNG một đoạn vai→hông, nên hai cái
+   đó không tách được — vì vậy nhãn ghi là "Gù / đổ người về trước".
+
+   SỬA 08/12/2026 sau lần thử camera thật đầu tiên (FPS 5.7, báo nhầm lúc
+   ngồi thẳng, khung xương vẽ lệch):
+   1) BUG: hướng mặt (sign) tính lại mỗi khung từ mũi so với tai. Khi mũi và
+      tai gần trùng theo trục x thì sign đảo, làm góc thân/đầu đổi dấu, và
+      người ngồi thẳng bị tính thành lệch rất lớn. Nay sign được CHỐT lúc
+      hiệu chuẩn và dùng lại, không tính lại từng khung.
+   2) Làm mượt bằng TRUNG VỊ 5 khung gần nhất cho mọi chỉ số, nên một khung
+      nhảy không kéo kết quả theo.
+   3) Có trễ nhả lỗi (hysteresis) và thời gian ân hạn: một khung tốt lẻ không
+      còn xoá phiên lỗi đang đếm, và màu khung AR theo phiên chứ không theo
+      từng khung — hết nhảy xanh/đỏ.
+   4) Chọn được model lite/full. Đo FPS thật rồi chọn, không đoán.
+   5) Ghi log chỉ số thô kèm nhãn, xuất CSV — dùng để dựng ngưỡng bằng dữ
+      liệu thật. CSV sự kiện cũ KHÔNG dùng được cho việc này vì nó là kết quả
+      đã đi qua ngưỡng rồi.
    ========================================================================= */
 import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
@@ -102,7 +151,9 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{pers
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const brandHTML=`<a class="brand" href="index.html"><img src="img/logo.svg" alt=""><img src="img/logo-text.svg" alt="PoseAI"></a>`;
+const brandHTML=`<a class="brand" href="index.html">`
+  +`<img class="brand-mark" src="img/logo.svg" alt="">`
+  +`<img class="brand-word" src="img/logo-text.svg" alt="PoseAI"></a>`;
 
 function gateScreen(title,body,linkText){
   $('root').innerHTML=`<div class="center"><div class="card" style="max-width:430px;text-align:center">
@@ -135,17 +186,21 @@ if(!isAdmin){
 
 /* ===== Giao diện ===== */
 $('root').innerHTML=`
-<header>
+<div id="topbar">
   ${brandHTML}
-  <div>
+  <nav class="nav-pill">
+    <a href="index.html">Bảng điều khiển</a>
+    <a href="lop-hoc.html" class="on" aria-current="page">Camera lớp học</a>
+  </nav>
+  <div class="spacer"></div>
+  <span class="who">${esc(who)}</span>
+</div>
+<main>
+  <div style="margin-bottom:16px">
     <h1>Camera lớp học</h1>
     <p class="sub">Theo dõi tư thế ngồi · bản demo chạy bằng camera máy tính</p>
   </div>
-  <div class="spacer"></div>
-  <span class="sub">${esc(who)}</span>
-  <a href="index.html" style="font-size:13px">← Bảng điều khiển</a>
-</header>
-<main><div class="grid">
+  <div class="grid">
   <div>
     <div class="card">
       <div class="row">
@@ -154,6 +209,10 @@ $('root').innerHTML=`
           <option value="side">Camera nhìn ngang</option>
         </select>
         <select id="cam"></select>
+        <select id="model">
+          <option value="full" selected>Model đủ (full)</option>
+          <option value="lite">Model nhẹ (lite)</option>
+        </select>
         <select id="nmax">
           <option value="1">1 chỗ</option>
           <option value="2">2 chỗ</option>
@@ -178,6 +237,19 @@ $('root').innerHTML=`
       <p class="note" id="modeNote"></p>
       <p class="note"><b>Hình ảnh không rời khỏi máy này.</b> Việc nhận tư thế chạy hẳn trong trình duyệt, không có khung hình nào được gửi lên máy chủ. Bản này chưa ghi dữ liệu lên cloud — các lần ghi nhận chỉ nằm trong bảng bên cạnh cho tới khi bạn tải về.</p>
     </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Ghi dữ liệu để dựng ngưỡng</h2>
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <input id="lab" class="labin" placeholder="Nhãn hiện tại, ví dụ: ngoi_thang">
+        <button id="rec">Bắt đầu ghi log</button>
+        <button id="rawcsv" disabled>Tải CSV thô</button>
+        <button id="rawclr" disabled>Xoá log</button>
+      </div>
+      <p class="note">Bảng "Lần ghi nhận" bên cạnh xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC/Youden ra ngưỡng thật được. Cách làm: chọn nhãn → bấm ghi → ngồi đúng kiểu đó khoảng 30 giây → đổi nhãn → làm tiếp. Xong thì tải CSV.</p>
+      <p class="note" id="rawNote"></p>
+    </div>
   </div>
 
   <div>
@@ -199,13 +271,13 @@ $('root').innerHTML=`
         <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.18" step="0.02" min="1.02">
       </div>
       <div class="thr hid" id="thrSide">
-        <span>Đổ người về trước quá (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
+        <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
         <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="12" step="1" min="2">
       </div>
       <div class="thr" style="margin-top:8px">
         <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
       </div>
-      <p class="note">Các con số này <b>chưa có dữ liệu chống lưng</b>, mới là điểm khởi đầu để chỉnh. Quay đủ các kiểu ngồi rồi mở trang này, chỉnh tới khi bắt đúng mà ít báo nhầm, lúc đó mới là ngưỡng thật.</p>
+      <p class="note">Các con số này <b>chưa có dữ liệu chống lưng</b>, mới là điểm khởi đầu để chỉnh. Ngưỡng không lấy từ y văn được: y văn đo góc tuyệt đối từ mốc C7, còn trang này đo độ lệch so với mốc hiệu chuẩn riêng từng người — hai đại lượng không chuyển đổi được.</p>
     </div>
 
     <div class="card">
@@ -228,17 +300,30 @@ const NOSE=0, EAR_L=7, EAR_R=8, SHO_L=11, SHO_R=12, HIP_L=23, HIP_R=24;
 const BONES_FRONT=[[SHO_L,SHO_R],[EAR_L,NOSE],[EAR_R,NOSE],[SHO_L,EAR_L],[SHO_R,EAR_R]];
 const MIN_VIS=0.4;
 const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL_URL={
+  lite:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
+};
 const MAX_EPISODE_S=120;
 const TARGET_FPS=6;
+const SMOOTH_N=5;        /* trung vị 5 khung ≈ 0,9 s ở 6 fps */
+const EXIT_RATIO=0.7;    /* đã bị gắn lỗi thì phải tụt xuống 70% ngưỡng mới coi là hết */
+const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
+const LAB_PRESETS=['ngoi_thang','gu_lung','do_nguoi_truoc','cui_gam','nghieng_nguoi','vai_lech','chom_gan'];
+const RAW_MAX=200000;
+
+const KIND_TRUNK='Gù / đổ người về trước';
+const KIND_HEAD='Đầu chồm tới';
 
 const MODE_NOTE={
   front:'<b>Nhìn thẳng:</b> đặt camera trước mặt học sinh. Đo được vai lệch, cúi gằm, nghiêng người, chồm tới gần. <b>Không đo được lưng gù</b> vì lưng bị chính người đó che.',
-  side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được đổ người về trước và đầu chồm tới — hai thứ gần với ngồi gù nhất. Vẫn <b>không phải phép đo cột sống</b>: góc tai–vai ở đây không phải CVA trong y văn.'
+  side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được gù/đổ người về trước và đầu chồm tới. Vẫn <b>không phải phép đo cột sống</b>, và <b>không tách được</b> gù lưng với đổ cả người về trước — hai cái cho ra cùng một đoạn vai→hông.'
 };
 
 const video=$('v'), canvas=$('c'), ctx=canvas.getContext('2d');
 let landmarker=null, stream=null, running=false, lastVideoT=-1, lastProc=0;
 let slots=[], events=[], calibUntil=0, calibBuf=[];
+let logging=false, rawLog=[], curFps=0;
 const stamps=[];
 
 const mode=()=>$('viewmode').value;
@@ -248,6 +333,19 @@ const th=()=>({
 });
 const msg=t=>{$('msg').textContent=t||''};
 const hhmmss=d=>d.toLocaleTimeString('vi-VN',{hour12:false});
+const med=arr=>{
+  const v=arr.filter(x=>x!=null&&!isNaN(x)).sort((a,b)=>a-b);
+  return v.length?v[Math.floor(v.length/2)]:null;
+};
+const num=(x,d)=>(x==null||isNaN(x))?'':(+x).toFixed(d==null?3:d);
+
+/* ===== Nhãn cho log ===== */
+$('chips').innerHTML=LAB_PRESETS.map(l=>`<button type="button" data-lab="${esc(l)}">${esc(l)}</button>`).join('');
+$('chips').onclick=e=>{
+  const b=e.target.closest('button[data-lab]'); if(!b) return;
+  $('lab').value=b.dataset.lab;
+  [...$('chips').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));
+};
 
 function applyMode(){
   const side=mode()==='side';
@@ -256,7 +354,7 @@ function applyMode(){
   $('modeNote').innerHTML=MODE_NOTE[mode()];
   /* Hai chế độ đo hai bộ chỉ số khác nhau nên mốc hiệu chuẩn cũ hết nghĩa */
   if(slots.length){
-    slots.forEach(s=>{s.base=null; s.badSince=null; s.armed=true; s.kinds=[]});
+    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]});
     $('calibNote').textContent='Đổi góc camera rồi — cần hiệu chuẩn lại';
   }
 }
@@ -276,7 +374,7 @@ listCams();
 
 async function createLandmarker(delegate,numPoses){
   const fileset=await FilesetResolver.forVisionTasks(WASM);
-  const url='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  const url=MODEL_URL[$('model').value]||MODEL_URL.full;
   return PoseLandmarker.createFromOptions(fileset,{
     baseOptions:{modelAssetPath:url,delegate},
     runningMode:'VIDEO', numPoses
@@ -304,7 +402,7 @@ $('start').onclick=async()=>{
     try{ landmarker=await createLandmarker('GPU',n); }
     catch(e){ landmarker=await createLandmarker('CPU',n); onCpu=true; }
 
-    slots=Array.from({length:n},()=>({base:null,badSince:null,armed:true,kinds:[],last:0}));
+    slots=Array.from({length:n},()=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0}));
     renderSlots([]);
     running=true; lastVideoT=-1; lastProc=0; stamps.length=0;
     $('stop').disabled=false; $('calib').disabled=false;
@@ -322,7 +420,7 @@ $('stop').onclick=()=>{
   running=false;
   if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  slots.forEach((s,i)=>closeEpisode(i,performance.now()));
+  slots.forEach((s,i)=>closeEpisode(i));
   $('start').disabled=false; $('stop').disabled=true; $('calib').disabled=true;
   msg('Đã dừng.');
 };
@@ -345,12 +443,51 @@ $('csv').onclick=()=>{
   const rows=[['thoi_diem','goc_camera','cho_ngoi','kieu','giay']].concat(
     events.map(e=>[e.at.toISOString(),e.mode,e.slot+1,e.kinds.join('|'),e.dur])
   );
+  download(rows,'poseai_ngoi_');
+};
+
+/* ===== Log chỉ số thô ===== */
+$('rec').onclick=()=>{
+  logging=!logging;
+  $('rec').textContent=logging?'Dừng ghi log':'Bắt đầu ghi log';
+  $('rec').classList.toggle('rec',logging);
+  renderRawNote();
+};
+$('rawclr').onclick=()=>{ rawLog=[]; renderRawNote(); };
+$('rawcsv').onclick=()=>{
+  const head=['thoi_diem','goc_camera','cho_ngoi','nhan',
+    'vai_raw','vai_m','vai_lech','cui_raw','cui_m','cui_lech',
+    'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
+    'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech',
+    'hip_ok','fps','co_bao','da_hieu_chuan'];
+  download([head].concat(rawLog.map(r=>[
+    r.t,r.mode,r.slot+1,r.lab,
+    num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
+    num(r.dropRaw,3),num(r.drop,3),num(r.dropD,3),
+    num(r.leanRaw,3),num(r.lean,3),num(r.leanD,3),
+    num(r.sw,1),num(r.near,3),
+    num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
+    num(r.headRaw,2),num(r.head,2),num(r.headD,2),
+    r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0
+  ])),'poseai_chiso_tho_');
+};
+function download(rows,prefix){
   const blob=new Blob(["﻿"+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='poseai_ngoi_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download=prefix+new Date().toISOString().slice(0,10)+'.csv';
   a.click(); URL.revokeObjectURL(a.href);
-};
+}
+function renderRawNote(){
+  $('rawcsv').disabled=$('rawclr').disabled=!rawLog.length;
+  const byLab={};
+  rawLog.forEach(r=>{ byLab[r.lab||'(không nhãn)']=(byLab[r.lab||'(không nhãn)']||0)+1 });
+  const parts=Object.keys(byLab).map(k=>k+': '+byLab[k]);
+  $('rawNote').innerHTML=rawLog.length
+    ? (logging?'<b>Đang ghi.</b> ':'')+'Đã có <b>'+rawLog.length+'</b> dòng — '+esc(parts.join(' · '))
+    : (logging?'<b>Đang ghi.</b> Chưa có dòng nào (cần có người trong khung).':'');
+}
+renderRawNote();
 
 /* ===== Vòng chạy ===== */
 function loop(){
@@ -366,22 +503,26 @@ function loop(){
 
     stamps.push(now);
     while(stamps.length && stamps[0]<now-2000) stamps.shift();
-    $('fps').textContent=stamps.length>1 ? ((stamps.length-1)/((now-stamps[0])/1000)).toFixed(1) : '0';
+    curFps=stamps.length>1 ? (stamps.length-1)/((now-stamps[0])/1000) : 0;
+    $('fps').textContent=curFps?curFps.toFixed(1):'0';
 
     const people=measureAll(res&&res.landmarks?res.landmarks:[]);
+    smoothAndSign(people);
     handleCalib(people,now);
     judge(people,now);
+    if(logging) logRaw(people);
     draw(people);
     renderSlots(people);
     $('ndet').textContent=people.length;
-    $('nbad').textContent=people.filter(p=>p.bad&&p.bad.length).length;
+    $('nbad').textContent=people.filter(p=>p.inBad).length;
   }
   requestAnimationFrame(loop);
 }
 
 /* Đo từng người rồi xếp vào chỗ ngồi theo thứ tự trái sang phải trong khung hình.
    Người ngồi học gần như không đổi chỗ nên cách gán này đủ ổn định; hướng sẽ làm
-   sau là sơ đồ ô ghế gán tên từng em. */
+   sau là sơ đồ ô ghế gán tên từng em.
+   Ở đây CHỈ lấy số liệu thô của từng khung, chưa áp hướng mặt và chưa làm mượt. */
 function measureAll(all){
   const W=video.videoWidth||canvas.width||1, H=video.videoHeight||canvas.height||1;
   if(canvas.width!==W){ canvas.width=W; canvas.height=H; }
@@ -394,29 +535,29 @@ function measureAll(all){
     if(ls.v<MIN_VIS||rs.v<MIN_VIS||no.v<MIN_VIS) continue;
     const sw=Math.hypot(ls.x-rs.x, ls.y-rs.y);
     const smx=(ls.x+rs.x)/2, smy=(ls.y+rs.y)/2;
-    const p={lm, sw, smx, smy, bad:[], slot:-1, side};
+    const p={lm, sw, smx, smy, bad:[], inBad:false, slot:-1, side};
 
     if(!side){
       if(sw<20) continue;                       /* quá xa hoặc nhận nhầm */
       let tilt=Math.abs(Math.atan2(ls.y-rs.y, ls.x-rs.x)*180/Math.PI);
       if(tilt>90) tilt=180-tilt;                 /* 0 độ khi hai vai ngang nhau */
-      p.tilt=tilt;
-      p.drop=(no.y-smy)/sw;                      /* âm khi đầu cao hơn vai, tăng khi cúi */
-      p.lean=(no.x-smx)/sw;
+      p.tiltRaw=tilt;
+      p.dropRaw=(no.y-smy)/sw;                   /* âm khi đầu cao hơn vai, tăng khi cúi */
+      p.leanRaw=(no.x-smx)/sw;
     }else{
       /* Nhìn ngang: lấy nửa người quay về phía camera, bên nào thấy rõ hơn */
       const el=g(EAR_L), er=g(EAR_R), hl=g(HIP_L), hr=g(HIP_R);
       const useL=(el.v+ls.v+hl.v)>=(er.v+rs.v+hr.v);
       const ear=useL?el:er, sho=useL?ls:rs, hip=useL?hl:hr;
       if(ear.v<MIN_VIS) continue;
-      /* Người quay mặt hướng nào: mũi nằm phía nào so với tai */
-      const sign=Math.sign(no.x-ear.x)||1;
-      /* Góc đầu chồm: đoạn vai→tai lệch khỏi phương thẳng đứng, dương = chồm tới trước */
-      p.head=Math.atan2((ear.x-sho.x)*sign, Math.max(1,sho.y-ear.y))*180/Math.PI;
-      /* Góc thân: đoạn hông→vai lệch khỏi phương thẳng đứng, dương = đổ về trước.
-         Ngồi sau bàn thì hông hay bị che, nên phải kiểm trước khi dùng. */
-      p.hipOK = hip.v>=MIN_VIS && (hip.y-sho.y)>15;
-      p.trunk = p.hipOK ? Math.atan2((sho.x-hip.x)*sign, Math.max(1,hip.y-sho.y))*180/Math.PI : null;
+      /* Hướng mặt ĐOÁN theo khung: mũi nằm phía nào so với tai.
+         Chỉ dùng khi chưa hiệu chuẩn — xem smoothAndSign(). */
+      p.faceGuess=Math.sign(no.x-ear.x)||1;
+      p.faceConf=Math.abs(no.x-ear.x)/Math.max(1,sw);
+      /* Góc THÔ chưa áp hướng mặt: dương/âm theo trục x của ảnh */
+      p.rawHead=Math.atan2(ear.x-sho.x, Math.max(1,sho.y-ear.y))*180/Math.PI;
+      p.hipOKraw = hip.v>=MIN_VIS && (hip.y-sho.y)>15;
+      p.rawTrunk = p.hipOKraw ? Math.atan2(sho.x-hip.x, Math.max(1,hip.y-sho.y))*180/Math.PI : null;
       p.ear=ear; p.sho=sho; p.hip=hip;
     }
     out.push(p);
@@ -426,6 +567,46 @@ function measureAll(all){
   return out.filter(p=>p.slot>=0);
 }
 
+/* Làm mượt bằng trung vị SMOOTH_N khung, và áp hướng mặt đã CHỐT lúc hiệu chuẩn.
+   Đây là chỗ sửa bug 08/12: trước đây hướng mặt tính lại từng khung nên có lúc
+   đảo dấu, làm người ngồi thẳng bị tính thành lệch rất lớn. */
+function smoothAndSign(people){
+  for(const p of people){
+    const st=slots[p.slot]; if(!st) continue;
+    st.hist=st.hist||[];
+    st.hist.push({
+      tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw,
+      rawHead:p.rawHead, rawTrunk:p.rawTrunk, hipOK:p.hipOKraw,
+      fg:p.faceGuess, fc:p.faceConf
+    });
+    if(st.hist.length>SMOOTH_N) st.hist.shift();
+    const H=st.hist;
+
+    if(p.side){
+      /* hướng mặt: ưu tiên bản đã chốt; chưa có thì lấy trung vị các khung gần đây */
+      let fs=(st.base&&st.base.sign)||null;
+      if(!fs){
+        const good=H.filter(r=>r.fc>=0.08).map(r=>r.fg);
+        const m=med(good.length?good:H.map(r=>r.fg));
+        fs=(m==null||m>=0)?1:-1;
+      }
+      p.faceSign=fs;
+      const rt=med(H.map(r=>r.rawTrunk)), rh=med(H.map(r=>r.rawHead));
+      p.trunk = rt==null?null:fs*rt;
+      p.head  = rh==null?null:fs*rh;
+      p.trunkRaw = (p.rawTrunk==null)?null:fs*p.rawTrunk;
+      p.headRaw  = (p.rawHead==null)?null:fs*p.rawHead;
+      /* hông phải thấy được ở ít nhất nửa số khung gần đây, đỡ bật/tắt liên tục */
+      p.hipOK = H.filter(r=>r.hipOK).length*2 >= H.length;
+    }else{
+      p.tilt=med(H.map(r=>r.tilt));
+      p.drop=med(H.map(r=>r.drop));
+      p.lean=med(H.map(r=>r.lean));
+      p.swS =med(H.map(r=>r.sw));
+    }
+  }
+}
+
 function handleCalib(people,now){
   if(!calibUntil) return;
   if(now<calibUntil){
@@ -433,16 +614,24 @@ function handleCalib(people,now){
     $('calibNote').textContent='Đang hiệu chuẩn… '+Math.ceil((calibUntil-now)/1000)+'s';
     return;
   }
-  const med=(arr,f)=>{
-    const v=arr.map(f).filter(x=>x!=null&&!isNaN(x)).sort((a,b)=>a-b);
-    return v.length?v[Math.floor(v.length/2)]:null;
-  };
   let n=0;
   calibBuf.forEach((buf,i)=>{
     if(!buf||buf.length<5||!slots[i]) return;
-    slots[i].base = mode()==='side'
-      ? {head:med(buf,p=>p.head), trunk:med(buf,p=>p.trunk)}
-      : {tilt:med(buf,p=>p.tilt), drop:med(buf,p=>p.drop), lean:med(buf,p=>p.lean), sw:med(buf,p=>p.sw)};
+    if(mode()==='side'){
+      /* CHỐT hướng mặt ở đây, lấy trung vị các khung có độ tin cậy đủ */
+      const good=buf.filter(p=>p.faceConf>=0.08).map(p=>p.faceGuess);
+      const m=med(good.length?good:buf.map(p=>p.faceGuess));
+      const sign=(m==null||m>=0)?1:-1;
+      const rh=med(buf.map(p=>p.rawHead)), rt=med(buf.map(p=>p.rawTrunk));
+      slots[i].base={sign, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt};
+    }else{
+      slots[i].base={
+        sign:1,
+        tilt:med(buf.map(p=>p.tiltRaw)), drop:med(buf.map(p=>p.dropRaw)),
+        lean:med(buf.map(p=>p.leanRaw)), sw:med(buf.map(p=>p.sw))
+      };
+    }
+    slots[i].hist=[];
     n++;
   });
   calibUntil=0; calibBuf=[];
@@ -450,7 +639,9 @@ function handleCalib(people,now){
 }
 
 /* So với mốc riêng của từng người, vì mỗi em một dáng và mỗi chỗ ngồi một
-   khoảng cách tới camera. Một ngưỡng chung cho tất cả sẽ báo nhầm rất nhiều. */
+   khoảng cách tới camera. Một ngưỡng chung cho tất cả sẽ báo nhầm rất nhiều.
+   Có trễ nhả (hysteresis): đã bị gắn lỗi thì phải tụt xuống EXIT_RATIO lần
+   ngưỡng mới coi là hết, nên giá trị dao động quanh ngưỡng không gây nhảy. */
 function judge(people,now){
   const T=th(), side=mode()==='side';
   const seen=new Set();
@@ -458,40 +649,77 @@ function judge(people,now){
     seen.add(p.slot);
     const st=slots[p.slot]; if(!st) continue;
     st.last=now;
-    if(!st.base){ p.bad=[]; continue; }
+    if(!st.base){ p.bad=[]; p.inBad=false; continue; }
     const b=st.base, bad=[];
+    const over=(val,thr,kind)=>{
+      if(val==null||isNaN(val)) return false;
+      const lim=st.kinds.includes(kind)?thr*EXIT_RATIO:thr;
+      return val>lim;
+    };
     if(side){
-      if(b.trunk!=null && p.trunk!=null && p.trunk-b.trunk > T.trunk) bad.push('Đổ người về trước');
-      if(b.head!=null && p.head!=null && p.head-b.head > T.head) bad.push('Đầu chồm tới');
+      if(b.trunk!=null && p.trunk!=null && over(p.trunk-b.trunk,T.trunk,KIND_TRUNK)) bad.push(KIND_TRUNK);
+      if(b.head!=null && p.head!=null && over(p.head-b.head,T.head,KIND_HEAD)) bad.push(KIND_HEAD);
     }else{
-      if(p.tilt-b.tilt > T.tilt) bad.push('Vai lệch');
-      if(p.drop-b.drop > T.drop) bad.push('Cúi gằm');
-      if(Math.abs(p.lean-b.lean) > T.lean) bad.push('Nghiêng người');
-      if(p.sw/b.sw > T.near) bad.push('Chồm tới gần');
+      if(over(p.tilt-b.tilt,T.tilt,'Vai lệch')) bad.push('Vai lệch');
+      if(over(p.drop-b.drop,T.drop,'Cúi gằm')) bad.push('Cúi gằm');
+      if(over(Math.abs(p.lean-b.lean),T.lean,'Nghiêng người')) bad.push('Nghiêng người');
+      if(b.sw && over(p.swS/b.sw,T.near,'Chồm tới gần')) bad.push('Chồm tới gần');
     }
     p.bad=bad;
 
     if(bad.length){
+      st.lastBadAt=now;
       if(st.badSince==null){ st.badSince=now; st.kinds=bad.slice(); }
       else bad.forEach(k=>{ if(!st.kinds.includes(k)) st.kinds.push(k) });
-      if(st.armed && now-st.badSince>=T.dwell*1000) st.armed=false;
-      if(now-st.badSince>=MAX_EPISODE_S*1000){ closeEpisode(p.slot,now); st.badSince=now; st.kinds=bad.slice(); st.armed=false; }
-    }else{
-      closeEpisode(p.slot,now);
+      if(now-st.badSince>=MAX_EPISODE_S*1000){
+        closeEpisode(p.slot);
+        st.badSince=now; st.lastBadAt=now; st.kinds=bad.slice();
+      }
+    }else if(st.badSince!=null && now-(st.lastBadAt||st.badSince)>=GRACE_MS){
+      /* chỉ đóng phiên khi đã ngồi đúng liên tục đủ lâu — một khung tốt lẻ
+         không còn xoá phiên đang đếm */
+      closeEpisode(p.slot);
     }
+    /* trạng thái hiển thị theo PHIÊN, không theo từng khung: hết nhảy xanh/đỏ */
+    p.inBad = st.badSince!=null;
+    if(p.inBad && !p.bad.length) p.bad=st.kinds.slice(0,1);
   }
-  slots.forEach((st,i)=>{ if(!seen.has(i)) closeEpisode(i,now); });
+  slots.forEach((st,i)=>{
+    if(seen.has(i)) return;
+    if(st.badSince!=null && performance.now()-(st.lastBadAt||st.badSince)>=GRACE_MS) closeEpisode(i);
+  });
 }
 
-function closeEpisode(i,now){
+function closeEpisode(i){
   const st=slots[i]; if(!st||st.badSince==null) return;
-  const dur=(now-st.badSince)/1000;
-  if(!st.armed && dur>=th().dwell){
+  const dur=((st.lastBadAt||st.badSince)-st.badSince)/1000;
+  if(dur>=th().dwell){
     events.unshift({at:new Date(), mode:mode(), slot:i, kinds:st.kinds.slice(), dur:Math.round(dur)});
     if(events.length>500) events.pop();
     renderEvents();
   }
-  st.badSince=null; st.armed=true; st.kinds=[];
+  st.badSince=null; st.lastBadAt=0; st.kinds=[];
+}
+
+/* ===== Log chỉ số thô kèm nhãn ===== */
+function logRaw(people){
+  if(rawLog.length>=RAW_MAX) return;
+  const lab=$('lab').value.trim();
+  const t=new Date().toISOString();
+  for(const p of people){
+    const st=slots[p.slot], b=st&&st.base;
+    rawLog.push({
+      t, mode:mode(), slot:p.slot, lab, fps:curFps, flag:p.inBad, cal:!!b,
+      tiltRaw:p.tiltRaw, tilt:p.tilt, tiltD:(b&&b.tilt!=null&&p.tilt!=null)?p.tilt-b.tilt:null,
+      dropRaw:p.dropRaw, drop:p.drop, dropD:(b&&b.drop!=null&&p.drop!=null)?p.drop-b.drop:null,
+      leanRaw:p.leanRaw, lean:p.lean, leanD:(b&&b.lean!=null&&p.lean!=null)?p.lean-b.lean:null,
+      sw:p.sw, near:(b&&b.sw)?p.swS/b.sw:null,
+      trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
+      headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
+      hipOK:!!p.hipOK
+    });
+  }
+  if(rawLog.length%30<people.length) renderRawNote();
 }
 
 /* ===== Vẽ ===== */
@@ -500,12 +728,15 @@ function draw(people){
   const side=mode()==='side';
   for(const p of people){
     const st=slots[p.slot];
-    const col=!st||!st.base ? '#F2B544' : (p.bad.length ? '#eb3a3a' : '#47ce42');
+    const col=!st||!st.base ? '#F2B544' : (p.inBad ? '#eb3a3a' : '#47ce42');
     ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=Math.max(2,canvas.width/420);
 
     if(side){
-      /* chuỗi tai → vai → hông, kèm đường thẳng đứng từ vai để thấy rõ độ lệch */
-      const chain=[p.ear,p.sho].concat(p.hipOK?[p.hip]:[]);
+      /* chuỗi tai → vai → hông, kèm đường thẳng đứng từ vai để thấy rõ độ lệch.
+         Thêm điểm cổ SUY RA (giữa tai và vai) cho thấy rõ đoạn đầu–cổ–vai;
+         đây KHÔNG phải điểm khớp do mô hình đo, BlazePose không có cổ. */
+      const neck={x:(p.ear.x+p.sho.x)/2, y:(p.ear.y+p.sho.y)/2};
+      const chain=[p.ear,neck,p.sho].concat(p.hipOK?[p.hip]:[]);
       ctx.beginPath(); ctx.moveTo(chain[0].x,chain[0].y);
       for(let i=1;i<chain.length;i++) ctx.lineTo(chain[i].x,chain[i].y);
       ctx.stroke();
@@ -545,17 +776,17 @@ function draw(people){
 const sgn=v=>(v>=0?'+':'');
 function metricsHTML(p,base){
   if(p.side){
-    const h = base&&base.head!=null ? p.head-base.head : p.head;
+    const h = base&&base.head!=null&&p.head!=null ? p.head-base.head : p.head;
     const t = (base&&base.trunk!=null&&p.trunk!=null) ? p.trunk-base.trunk : p.trunk;
     const hs = h==null?'—':(base?sgn(h):'')+h.toFixed(1)+'°';
     const ts = !p.hipOK ? 'không thấy hông' : (t==null?'—':(base?sgn(t):'')+t.toFixed(1)+'°');
     return `<span>đầu ${hs}</span><span>thân ${ts}</span>`;
   }
-  if(!base) return `<span>vai ${p.tilt.toFixed(1)}°</span><span>cúi ${p.drop.toFixed(2)}</span><span>nghiêng ${p.lean.toFixed(2)}</span>`;
+  if(!base) return `<span>vai ${num(p.tilt,1)}°</span><span>cúi ${num(p.drop,2)}</span><span>nghiêng ${num(p.lean,2)}</span>`;
   return `<span>vai ${sgn(p.tilt-base.tilt)}${(p.tilt-base.tilt).toFixed(1)}°</span>`
        + `<span>cúi ${sgn(p.drop-base.drop)}${(p.drop-base.drop).toFixed(2)}</span>`
        + `<span>nghiêng ${(p.lean-base.lean).toFixed(2)}</span>`
-       + `<span>gần ×${(p.sw/base.sw).toFixed(2)}</span>`;
+       + `<span>gần ×${(p.swS/base.sw).toFixed(2)}</span>`;
 }
 
 function renderSlots(people){
@@ -565,8 +796,8 @@ function renderSlots(people){
     if(!p) return `<div class="slot off"><div class="hd"><span class="nm">Chỗ ${i+1}</span><span class="st">Không có ai</span></div></div>`;
     if(!st.base) return `<div class="slot uncal"><div class="hd"><span class="nm">Chỗ ${i+1}</span><span class="st">Chưa hiệu chuẩn</span></div>
       <div class="mt">${metricsHTML(p,null)}</div></div>`;
-    const bad=p.bad.length;
-    const secs=st.badSince!=null?((performance.now()-st.badSince)/1000).toFixed(0):0;
+    const bad=p.inBad;
+    const secs=st.badSince!=null?(((st.lastBadAt||performance.now())-st.badSince)/1000).toFixed(0):0;
     return `<div class="slot ${bad?'bad':'good'}">
       <div class="hd"><span class="nm">Chỗ ${i+1}</span>
         <span class="st ${bad?'bad':''}">${bad?esc(p.bad.join(', '))+' · '+secs+'s':'Ngồi đúng'}</span></div>

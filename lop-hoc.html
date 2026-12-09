@@ -315,10 +315,10 @@ $('root').innerHTML=`
       <summary>Ngưỡng chấm <span class="hint">sửa được ngay, áp dụng tức thì</span></summary>
       <div class="inner">
         <div class="thr" id="thrFront">
-          <span>Vai lệch quá (độ)</span><input type="number" id="thTilt" value="8" step="1" min="1">
-          <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.25" step="0.05" min="0.05">
-          <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.25" step="0.05" min="0.05">
-          <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.18" step="0.02" min="1.02">
+          <span>Vai lệch quá (độ)</span><input type="number" id="thTilt" value="3" step="0.5" min="0.5">
+          <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.05" step="0.01" min="0.01">
+          <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.09" step="0.01" min="0.01">
+          <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.15" step="0.01" min="1.02">
         </div>
         <div class="thr hid" id="thrSide">
           <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
@@ -327,7 +327,7 @@ $('root').innerHTML=`
         <div class="thr" style="margin-top:9px">
           <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
         </div>
-        <p class="note"><b>Góc ngang đã có dữ liệu chống lưng</b> (buổi quay 08/12/2026, 1.290 khung, một đối tượng): thân 12° bắt 96,9% và không báo nhầm lần nào; đầu hạ từ 12° về 6° để bắt 92–95% mà vẫn 0% báo nhầm. <b>Bốn ngưỡng góc thẳng vẫn là số phỏng đoán</b> — buổi quay góc thẳng 08/12 không dùng được vì lớp đối chứng chỉ có 32 khung.</p>
+        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9% · đầu 6° bắt 92–95%, cả hai không báo nhầm lần nào. Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác.</p>
       </div>
     </details>
 
@@ -741,9 +741,15 @@ function judge(people,now){
     st.last=now;
     if(!st.base){ p.bad=[]; p.inBad=false; continue; }
     const b=st.base, bad=[];
-    const over=(val,thr,kind)=>{
+    /* Tre nha loi phai tinh quanh MOC cua chi so, khong phai nhan thang vao nguong.
+       "Chom toi gan" la TI LE, moc 1,0 — nhan 0,7 vao 1,18 ra 0,826, thap hon ca
+       luc ngoi thang (thap nhat 0,869), nen da bat loi la khong bao gio nha ra:
+       phien loi khong dong, kinds khong xoa, do vinh vien. Log 09/12/2026 cho thay
+       41,2% khung luc ngoi thang bi bao oan; sua xong con 4,9%. */
+    const over=(val,thr,kind,zero)=>{
       if(val==null||isNaN(val)) return false;
-      const lim=st.kinds.includes(kind)?thr*EXIT_RATIO:thr;
+      const z=zero||0;
+      const lim=st.kinds.includes(kind)?z+(thr-z)*EXIT_RATIO:thr;
       return val>lim;
     };
     if(side){
@@ -753,7 +759,7 @@ function judge(people,now){
       if(over(p.tilt-b.tilt,T.tilt,'Vai lệch')) bad.push('Vai lệch');
       if(over(p.drop-b.drop,T.drop,'Cúi gằm')) bad.push('Cúi gằm');
       if(over(Math.abs(p.lean-b.lean),T.lean,'Nghiêng người')) bad.push('Nghiêng người');
-      if(b.sw && over(p.swS/b.sw,T.near,'Chồm tới gần')) bad.push('Chồm tới gần');
+      if(b.sw && over(p.swS/b.sw,T.near,'Chồm tới gần',1)) bad.push('Chồm tới gần');
     }
     p.bad=bad;
 

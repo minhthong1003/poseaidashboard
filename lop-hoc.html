@@ -319,6 +319,7 @@ $('root').innerHTML=`
           <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.05" step="0.01" min="0.01">
           <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.09" step="0.01" min="0.01">
           <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.15" step="0.01" min="1.02">
+          <span>Cả người lệch sang bên (tỉ lệ)</span><input type="number" id="thShift" value="0" step="0.01" min="0">
         </div>
         <div class="thr hid" id="thrSide">
           <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
@@ -327,7 +328,7 @@ $('root').innerHTML=`
         <div class="thr" style="margin-top:9px">
           <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
         </div>
-        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9% · đầu 6° bắt 92–95%, cả hai không báo nhầm lần nào. Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác.</p>
+        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9% · đầu 6° bắt 92–95%, cả hai không báo nhầm lần nào. Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
       </div>
     </details>
 
@@ -393,7 +394,7 @@ const KIND_TRUNK='Gù / đổ người về trước';
 const KIND_HEAD='Đầu chồm tới';
 
 const MODE_NOTE={
-  front:'<b>Nhìn thẳng:</b> đặt camera trước mặt học sinh. Đo được vai lệch, cúi gằm, nghiêng người, chồm tới gần. <b>Không đo được lưng gù</b> vì lưng bị chính người đó che.',
+  front:'<b>Nhìn thẳng:</b> đặt camera trước mặt học sinh. Đo được vai lệch, cúi gằm, nghiêng người, chồm tới gần, và cả người lệch sang bên (mới, chưa chấm lỗi). <b>Không đo được lưng gù</b> vì lưng bị chính người đó che.',
   side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được gù/đổ người về trước và đầu chồm tới. Vẫn <b>không phải phép đo cột sống</b>, và <b>không tách được</b> gù lưng với đổ cả người về trước — hai cái cho ra cùng một đoạn vai→hông.'
 };
 
@@ -406,7 +407,8 @@ const stamps=[];
 const mode=()=>$('viewmode').value;
 const th=()=>({
   tilt:+$('thTilt').value, drop:+$('thDrop').value, lean:+$('thLean').value, near:+$('thNear').value,
-  trunk:+$('thTrunk').value, head:+$('thHead').value, dwell:+$('thDwell').value
+  trunk:+$('thTrunk').value, head:+$('thHead').value, shift:+$('thShift').value,
+  dwell:+$('thDwell').value
 });
 const msg=t=>{$('msg').textContent=t||''};
 const hhmmss=d=>d.toLocaleTimeString('vi-VN',{hour12:false});
@@ -542,7 +544,8 @@ $('rawcsv').onclick=()=>{
     'vai_raw','vai_m','vai_lech','cui_raw','cui_m','cui_lech',
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
     'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
-    'hip_ok','fps','co_bao','da_hieu_chuan'];
+    'hip_ok','fps','co_bao','da_hieu_chuan',
+    'giuavai_px','giuavai_m','dich_lech'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
     num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
@@ -551,7 +554,8 @@ $('rawcsv').onclick=()=>{
     num(r.sw,1),num(r.near,3),
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
     num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
-    r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0
+    r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3)
   ])),'poseai_chiso_tho_');
 };
 function download(rows,prefix){
@@ -661,7 +665,7 @@ function smoothAndSign(people){
     const st=slots[p.slot]; if(!st) continue;
     st.hist=st.hist||[];
     st.hist.push({
-      tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw,
+      tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw, smx:p.smx,
       rawHead:p.rawHead, rawTrunk:p.rawTrunk, hipOK:p.hipOKraw,
       fg:p.faceGuess, fc:p.faceConf
     });
@@ -693,6 +697,13 @@ function smoothAndSign(people){
       p.drop=med(H.map(r=>r.drop));
       p.lean=med(H.map(r=>r.lean));
       p.swS =med(H.map(r=>r.sw));
+      p.smxS=med(H.map(r=>r.smx));
+      /* Chi so THEM 10/12/2026: diem giua hai vai dich ngang so voi luc hieu chuan,
+         chia be rong vai HIEN TAI (cung khung, cung phoi canh). Bat truong hop
+         "nghieng ca nguoi" ma chi so nghieng (mui so voi vai) khong thay, vi luc do
+         mui va vai dich cung nhau. CHUA co du lieu co nhan de dung nguong. */
+      const bs0=st.base;
+      p.shiftD=(bs0&&bs0.smx!=null&&p.smxS!=null&&p.swS)?(p.smxS-bs0.smx)/p.swS:null;
     }
   }
 }
@@ -718,7 +729,8 @@ function handleCalib(people,now){
       slots[i].base={
         sign:1,
         tilt:med(buf.map(p=>p.tiltRaw)), drop:med(buf.map(p=>p.dropRaw)),
-        lean:med(buf.map(p=>p.leanRaw)), sw:med(buf.map(p=>p.sw))
+        lean:med(buf.map(p=>p.leanRaw)), sw:med(buf.map(p=>p.sw)),
+        smx:med(buf.map(p=>p.smx))
       };
     }
     slots[i].hist=[];
@@ -760,6 +772,9 @@ function judge(people,now){
       if(over(p.drop-b.drop,T.drop,'Cúi gằm')) bad.push('Cúi gằm');
       if(over(Math.abs(p.lean-b.lean),T.lean,'Nghiêng người')) bad.push('Nghiêng người');
       if(b.sw && over(p.swS/b.sw,T.near,'Chồm tới gần',1)) bad.push('Chồm tới gần');
+      /* Nguong mac dinh 0 = CHUA cham, chi ghi log. Dien so sau khi quet ROC tren
+         buoi quay co cot dich_lech, de khong lap lai loi dung nguong phong doan. */
+      if(T.shift>0 && p.shiftD!=null && over(Math.abs(p.shiftD),T.shift,'Cả người lệch')) bad.push('Cả người lệch');
     }
     p.bad=bad;
 
@@ -810,6 +825,7 @@ function logRaw(people){
       dropRaw:p.dropRaw, drop:p.drop, dropD:(b&&b.drop!=null&&p.drop!=null)?p.drop-b.drop:null,
       leanRaw:p.leanRaw, lean:p.lean, leanD:(b&&b.lean!=null&&p.lean!=null)?p.lean-b.lean:null,
       sw:p.sw, near:(b&&b.sw)?p.swS/b.sw:null,
+      smx:p.smx, smxS:p.smxS, shiftD:p.shiftD,
       trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
       headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
       dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
@@ -895,6 +911,13 @@ function gauge(label,value,zero,thr,unit,dec){
     + `<span class="gv" style="${over?'color:var(--bad)':''}">${txt}</span></div>`;
 }
 
+/* Chi so dang thu nghiem, chua co nguong: hien so tran de quan sat luc quay */
+function dimVal(label,value,dec){
+  return `<div class="gauge dim"><span class="gl">${esc(label)}</span>`
+    + `<span class="gv" style="grid-column:2/4;text-align:left">`
+    + `${value==null?'—':value.toFixed(dec)+' (chưa chấm)'}</span></div>`;
+}
+
 function gaugesHTML(p,base){
   const T=th();
   if(p.side){
@@ -911,7 +934,10 @@ function gaugesHTML(p,base){
   return gauge('vai', (base&&base.tilt!=null&&p.tilt!=null)?p.tilt-base.tilt:null, 0, T.tilt, '°', 1)
        + gauge('cúi', (base&&base.drop!=null&&p.drop!=null)?p.drop-base.drop:null, 0, T.drop, '', 2)
        + gauge('nghiêng', (base&&base.lean!=null&&p.lean!=null)?Math.abs(p.lean-base.lean):null, 0, T.lean, '', 2)
-       + gauge('gần', (base&&base.sw&&p.swS!=null)?p.swS/base.sw:null, 1, T.near, 'x', 2);
+       + gauge('gần', (base&&base.sw&&p.swS!=null)?p.swS/base.sw:null, 1, T.near, 'x', 2)
+       + (T.shift>0
+            ? gauge('dịch', p.shiftD==null?null:Math.abs(p.shiftD), 0, T.shift, '', 2)
+            : dimVal('dịch', p.shiftD==null?null:Math.abs(p.shiftD), 2));
 }
 
 /* Khi chua hieu chuan thi do lech khong co nghia gi, nen chi hien so tho */

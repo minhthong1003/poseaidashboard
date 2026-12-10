@@ -883,6 +883,7 @@ function newPid(){
    nếu RLS chặn, Supabase trả về error:null nhưng 0 dòng thực sự bị đổi (silent fail).
    Phải kèm .select() rồi kiểm tra data trả về có rỗng không mới biết chắc đã xoá/thêm thật. */
 async function delSession(uuid){
+  if(!adminOnly()) return;
   const ok=await openConfirm({title:'Xoá buổi tập này?',body:'Buổi tập sẽ được xoá ngay trên hệ thống, và xoá trên máy PoseAI ở lần đồng bộ tới.',okText:'Xoá',danger:true});
   if(!ok) return;
   const {data,error}=await sb.from('sessions').delete().eq('uuid',uuid).select();
@@ -902,6 +903,7 @@ async function hasAccountNow(pid){
   return !!(data&&data.user_id);
 }
 async function issueAccount(pid){
+  if(!adminOnly()) return;
   let has;
   try{ has=await hasAccountNow(pid) }catch(e){ toast('Không kiểm tra được trạng thái tài khoản: '+(e.message||e),'error'); return }
   if(has) HAS_ACCT.add(pid); else HAS_ACCT.delete(pid);
@@ -935,6 +937,7 @@ async function dropAccount(pid){
   }catch(e){ toast('Chưa xoá được tài khoản đăng nhập của '+pid+'. Học sinh vẫn được xoá.','warn') }
 }
 async function delStudent(pid){
+  if(!adminOnly()) return;
   const ok=await openConfirm({title:'Xoá học sinh này?',body:`Xoá ${plainName(pid)} (${pid}) sẽ xoá cả hồ sơ và TẤT CẢ buổi tập của em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
   if(!ok) return;
   await dropAccount(pid);
@@ -950,6 +953,7 @@ async function delStudent(pid){
 }
 /* Xoá nhiều buổi tập / nhiều học sinh cùng lúc (chọn hàng loạt) */
 async function bulkDeleteSessions(ids){
+  if(!adminOnly()) return;
   if(!ids.length) return;
   const ok=await openConfirm({title:'Xoá các buổi tập đã chọn?',body:`Xoá ${ids.length} buổi tập trên hệ thống, và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
   if(!ok) return;
@@ -962,6 +966,7 @@ async function bulkDeleteSessions(ids){
   await refreshData();
 }
 async function bulkDeleteStudents(ids){
+  if(!adminOnly()) return;
   if(!ids.length) return;
   const ok=await openConfirm({title:'Xoá các học sinh đã chọn?',body:`Xoá ${ids.length} học sinh và TẤT CẢ buổi tập của các em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
   if(!ok) return;
@@ -986,6 +991,15 @@ let TEACHER_NAME='', netOffline=false;
 let ROLES={staff:[],athlete:null,children:[]};
 const myRoleSet=()=>new Set((ROLES.staff||[]).map(r=>r&&r.role).filter(Boolean));
 const isAdmin=()=>myRoleSet().has('admin');
+/* Chi tai khoan nha truong (admin) duoc cap tai khoan va xoa du lieu. RLS tren
+   Supabase da chan san (xoa chi cho admin), nhung PHAI an nut o UI nua: neu khong,
+   giao vien bam vao roi nhan loi "thieu quyen" — vua kho hieu vua de tuong la loi
+   cua trang. Guard duoi day la lop thu hai, phong khi nut lot ra o cho nao khac. */
+function adminOnly(){
+  if(isAdmin()) return true;
+  toast('Chỉ tài khoản nhà trường mới làm được việc này.','warn');
+  return false;
+}
 const isStaff=()=>myRoleSet().size>0;
 function roleLabel(){
   const r=myRoleSet();
@@ -1152,7 +1166,7 @@ function bulkBar(kind,count){
   const label=kind==='stu'?'học sinh':'buổi tập';
   return `<div class="bulkbar"><b>${count}</b> ${label} đã chọn
     <button type="button" class="btn-outline" data-bulk-csv="${kind}">${icoDownload}Xuất CSV</button>
-    <button type="button" class="btn-outline danger-outline" data-bulk-del="${kind}">${icoTrash}Xoá đã chọn</button>
+    ${isAdmin()?`<button type="button" class="btn-outline danger-outline" data-bulk-del="${kind}">${icoTrash}Xoá đã chọn</button>`:''}
     <button type="button" class="link-btn" data-bulk-clear="${kind}">Bỏ chọn</button></div>`;
 }
 /* Bảng xếp hạng */
@@ -1282,7 +1296,7 @@ function sessionTable(list,opts){
   const cols=[['Thời gian','sortMs'],['Học sinh','name'],['Mã HS','pid'],['Bài tập','ex'],['Điểm','score'],['Rep','reps'],['Thời lượng','dur'],['Lỗi chính',null]];
   const selHead=opts.selectable?`<th class="sel-cell"><input type="checkbox" id="selAllSe" data-ids="${list.map(s=>esc(s.id)).join(',')}" ${list.length&&list.every(s=>state.selSe.has(s.id))?'checked':''}></th>`:'';
   const thead=selHead+cols.map(([label,key])=>opts.sortable&&key?sortTh(label,key,opts.sortState):`<th>${esc(label)}</th>`).join('')+(opts.actions?'<th></th>':'');
-  const rows=list.map(s=>`<tr class="${NEW_IDS.has(s.id)?'flash':''}">${opts.selectable?`<td class="sel-cell"><input type="checkbox" data-sel-se="${esc(s.id)}" ${state.selSe.has(s.id)?'checked':''}></td>`:''}<td>${dm(s.day)} ${s.hm}</td><td>${stuName(s.pid)}</td><td class="code">${esc(s.pid)}</td><td>${exTag(s.ex)}</td><td>${pill(s.score)}</td><td>${s.reps==null?'—':s.reps}</td><td>${dur(s.dur)}</td><td>${esc(topErr(s))}</td>${opts.actions?`<td><button class="name-edit-btn" data-ses-info="${esc(s.id)}" title="Xem chi tiết buổi tập">${icoInfo}</button><button class="name-edit-btn danger" data-del-session="${esc(s.id)}" title="Xoá buổi tập">${icoTrash}</button></td>`:''}</tr>`).join('');
+  const rows=list.map(s=>`<tr class="${NEW_IDS.has(s.id)?'flash':''}">${opts.selectable?`<td class="sel-cell"><input type="checkbox" data-sel-se="${esc(s.id)}" ${state.selSe.has(s.id)?'checked':''}></td>`:''}<td>${dm(s.day)} ${s.hm}</td><td>${stuName(s.pid)}</td><td class="code">${esc(s.pid)}</td><td>${exTag(s.ex)}</td><td>${pill(s.score)}</td><td>${s.reps==null?'—':s.reps}</td><td>${dur(s.dur)}</td><td>${esc(topErr(s))}</td>${opts.actions?`<td><button class="name-edit-btn" data-ses-info="${esc(s.id)}" title="Xem chi tiết buổi tập">${icoInfo}</button>${isAdmin()?`<button class="name-edit-btn danger" data-del-session="${esc(s.id)}" title="Xoá buổi tập">${icoTrash}</button>`:''}</td>`:''}</tr>`).join('');
   let pager='';
   if(opts.pager){
     const {page,totalPages}=opts.pager;
@@ -1354,7 +1368,7 @@ function viewStudents(){
   const nameCell=r=>state.editId===r.id
     ? `<div class="name-edit-row"><input type="text" id="editNameInput" value="${esc(plainName(r.id))}" maxlength="60"><button class="name-edit-btn" data-save-name="${esc(r.id)}" title="Lưu">${icoCheck}</button><button class="name-edit-btn" data-cancel-name title="Huỷ">${icoX}</button></div>`
     : `<b>${stuName(r.id)}</b>${HAS_ACCT.has(r.id)?'<span style="margin-left:8px;font-size:11px;color:var(--muted)">có tài khoản</span>':''}`;
-  const actCell=r=>state.editId===r.id?'':`<button class="name-edit-btn" data-edit-name="${esc(r.id)}" title="Sửa tên">${icoEdit}</button><button class="name-edit-btn" data-issue-acct="${esc(r.id)}" title="${HAS_ACCT.has(r.id)?'Đặt lại mật khẩu':'Cấp tài khoản'}">${icoKey}</button><button class="name-edit-btn danger" data-del-student="${esc(r.id)}" title="Xoá học sinh">${icoTrash}</button>`;
+  const actCell=r=>state.editId===r.id?'':`<button class="name-edit-btn" data-edit-name="${esc(r.id)}" title="Sửa tên">${icoEdit}</button>`+(isAdmin()?`<button class="name-edit-btn" data-issue-acct="${esc(r.id)}" title="${HAS_ACCT.has(r.id)?'Đặt lại mật khẩu':'Cấp tài khoản'}">${icoKey}</button><button class="name-edit-btn danger" data-del-student="${esc(r.id)}" title="Xoá học sinh">${icoTrash}</button>`:'');
   return head('Học sinh',`${DATA.profiles.length} học sinh, ${rows.filter(r=>r.n).length} em có buổi tập trong kỳ. Chọn một dòng để xem chi tiết, bấm biểu tượng bút để sửa tên.`)+`
   <section class="card"><div class="filters" style="margin-bottom:14px">${searchBox('qStu','Tìm theo tên hoặc mã HS…',state.qStu)}<button type="button" id="btnExportStu" class="btn-outline">${icoDownload}Xuất CSV</button><button type="button" id="btnAddStudent" class="btn-outline">${icoPlus}Thêm học sinh</button></div>
   <div id="stuSaveErr" class="field-msg bad"></div>

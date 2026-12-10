@@ -357,6 +357,18 @@ $('root').innerHTML=`
       <div class="body" id="slots"><p class="sub">Chưa bật camera.</p></div>
     </div>
 
+    <div class="panel" id="repPanel" style="margin-bottom:20px">
+      <h2>Báo cáo cuối buổi</h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:12px">
+          <button id="endses" class="primary" disabled>Kết thúc buổi</button>
+          <button id="repcsv" disabled>Xuất báo cáo</button>
+          <button id="repclr" disabled>Buổi mới</button>
+        </div>
+        <div id="repBody"><p class="note">Bấm <b>Kết thúc buổi</b> khi hết tiết: trang tắt camera, chốt những lỗi còn đang đếm dở, rồi tổng hợp tỉ lệ ngồi đúng, ngồi sai và các lỗi hay mắc nhất. Chỉ tính quãng thời gian <b>có người trong khung và đã hiệu chuẩn</b> — lúc chưa hiệu chuẩn hoặc không có ai thì không chấm được nên không đưa vào mẫu số.</p></div>
+      </div>
+    </div>
+
     <div class="panel" id="evPanel">
       <h2>Lần ghi nhận</h2>
       <div class="body">
@@ -405,6 +417,13 @@ const MODE_NOTE={
 const video=$('v'), canvas=$('c'), ctx=canvas.getContext('2d');
 let landmarker=null, stream=null, running=false, lastVideoT=-1, lastProc=0;
 let slots=[], events=[], calibUntil=0, calibBuf=[];
+/* Dem thoi gian cho bao cao cuoi buoi. Bang "Lan ghi nhan" chi co phien sai da qua
+   15 giay, khong noi duoc bao nhieu phan tram thoi gian ngoi dung, nen phai cong don
+   thoi luong tung khung hinh o day. */
+let sessStart=0, sessEnd=0, lastTick=0;
+const newSlot=o=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0,signRun:0,
+  msSeen:o?o.msSeen:0, msJudged:o?o.msJudged:0, msBad:o?o.msBad:0,
+  msKind:o?o.msKind:{}, nKind:o?o.nKind:{}});
 let logging=false, rawLog=[], curFps=0;
 const stamps=[];
 
@@ -485,7 +504,12 @@ $('start').onclick=async()=>{
     try{ landmarker=await createLandmarker('GPU',n); }
     catch(e){ landmarker=await createLandmarker('CPU',n); onCpu=true; }
 
-    slots=Array.from({length:n},()=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0,signRun:0}));
+    /* bat lai camera giua buoi thi giu bo dem; chi 'Buoi moi' moi xoa */
+    const oldSlots=slots;
+    slots=Array.from({length:n},(_,i)=>newSlot(sessEnd?null:oldSlots[i]));
+    if(!sessStart||sessEnd) sessStart=Date.now();
+    sessEnd=0; lastTick=0;
+    $('endses').disabled=false;
     running=true; lastVideoT=-1; lastProc=0; stamps.length=0;
     renderSlots([]);
     $('stop').disabled=false; $('calib').disabled=false;
@@ -529,6 +553,109 @@ $('csv').onclick=()=>{
   download(rows,'poseai_ngoi_');
 };
 
+/* ===== Bao cao cuoi buoi =====
+   Mau so la thoi gian CO NGUOI trong khung VA da hieu chuan. Luc chua hieu chuan
+   khong cham duoc nen khong tinh, neu khong ti le ngoi dung se bi thoi len. */
+const ms2s=m=>Math.round(m/1000);
+const dmin=m=>{const t=Math.round(m/1000); return t<60?t+' giây':Math.floor(t/60)+' phút '+(t%60)+' giây';};
+const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+
+function sessStats(){
+  const per=slots.map((st,i)=>{
+    const j=st.msJudged, b=Math.min(st.msBad,j);
+    const ks=Object.keys(st.msKind).map(k=>({k,ms:st.msKind[k],n:st.nKind[k]||0})).sort((a,c)=>c.ms-a.ms);
+    return {slot:i+1, seen:st.msSeen, judged:j, bad:b,
+            pGood:j?100*(j-b)/j:null, pBad:j?100*b/j:null,
+            nEv:events.filter(e=>e.slot===i).length, kinds:ks};
+  }).filter(r=>r.seen>0);
+  const J=per.reduce((a,r)=>a+r.judged,0), B=per.reduce((a,r)=>a+r.bad,0);
+  const agg={};
+  slots.forEach(st=>Object.keys(st.msKind).forEach(k=>{
+    agg[k]=agg[k]||{ms:0,n:0}; agg[k].ms+=st.msKind[k]; agg[k].n+=(st.nKind[k]||0);
+  }));
+  const kl=Object.keys(agg).map(k=>({k,ms:agg[k].ms,n:agg[k].n,pcent:B?100*agg[k].ms/B:null}))
+    .sort((a,c)=>c.ms-a.ms);
+  return {per,J,B,pGood:J?100*(J-B)/J:null,pBad:J?100*B/J:null,kl,
+          dur:(sessEnd||Date.now())-(sessStart||Date.now())};
+}
+
+function renderReport(){
+  const r=sessStats();
+  $('repcsv').disabled=!r.per.length;
+  if(!r.per.length){
+    $('repBody').innerHTML='<p class="note">Buổi này chưa có gì chấm được — chưa hiệu chuẩn, hoặc không có ai trong khung hình.</p>';
+    return;
+  }
+  const seats=r.per.map(x=>`<tr><td>Chỗ ${x.slot}</td><td class="mono">${pc(x.pGood)}</td>`
+    +`<td class="mono">${pc(x.pBad)}</td><td class="mono">${x.nEv}</td>`
+    +`<td>${x.kinds.length?esc(x.kinds[0].k):'—'}</td><td class="mono">${dmin(x.judged)}</td></tr>`).join('');
+  const kinds=r.kl.length
+    ? r.kl.map(k=>`<tr><td>${esc(k.k)}</td><td class="mono">${k.n}</td>`
+        +`<td class="mono">${dmin(k.ms)}</td><td class="mono">${pc(k.pcent)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="sub" style="color:var(--muted)">Không có lỗi nào được ghi nhận.</td></tr>';
+  $('repBody').innerHTML=
+    `<div class="row" style="gap:20px;margin-bottom:12px;flex-wrap:wrap">`
+    +`<div><div class="sub">Ngồi đúng</div><div style="font-size:26px;color:var(--good)">${pc(r.pGood)}</div></div>`
+    +`<div><div class="sub">Ngồi sai</div><div style="font-size:26px;color:var(--bad)">${pc(r.pBad)}</div></div>`
+    +`<div><div class="sub">Chấm được</div><div style="font-size:26px">${dmin(r.J)}</div></div></div>`
+    +`<p class="note">Buổi dài ${dmin(r.dur)}, trong đó chấm được ${dmin(r.J)} — phần còn lại không có ai trong khung hoặc chưa hiệu chuẩn.</p>`
+    +`<table style="margin-bottom:16px"><thead><tr><th>Chỗ</th><th>Đúng</th><th>Sai</th>`
+    +`<th>Lần ghi nhận</th><th>Lỗi hay gặp nhất</th><th>Chấm được</th></tr></thead><tbody>${seats}</tbody></table>`
+    +`<div class="sub" style="margin-bottom:6px">Lỗi thường mắc</div>`
+    +`<table><thead><tr><th>Kiểu sai</th><th>Số lần</th><th>Tổng thời gian</th><th>% thời gian sai</th></tr></thead><tbody>${kinds}</tbody></table>`
+    +`<p class="note">Một lúc có thể dính nhiều lỗi cùng lúc nên cột cuối cộng lại có thể quá 100%. “Số lần” chỉ đếm phiên đã kéo dài quá ${th().dwell} giây, còn “tổng thời gian” tính cả những lúc sai ngắn chưa đủ ghi nhận.</p>`;
+}
+
+$('endses').onclick=()=>{
+  slots.forEach((st,i)=>closeEpisode(i));
+  if(running){
+    running=false;
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  if(logging){ logging=false; $('rec').textContent='Bắt đầu ghi log'; $('rec').classList.remove('rec'); renderRawNote(); }
+  $('start').disabled=false; $('stop').disabled=true; $('calib').disabled=true;
+  $('endses').disabled=true; $('repclr').disabled=false;
+  sessEnd=Date.now(); if(!sessStart) sessStart=sessEnd;
+  renderSlots([]);
+  renderReport();
+  msg('Đã kết thúc buổi — bảng tổng hợp nằm ở cột bên phải.');
+};
+
+$('repclr').onclick=()=>{
+  slots=slots.map(()=>newSlot(null));
+  events=[]; renderEvents();
+  sessStart=0; sessEnd=0; lastTick=0;
+  $('repcsv').disabled=true; $('repclr').disabled=true;
+  $('repBody').innerHTML='<p class="note">Đã xoá số liệu buổi cũ. Bật camera rồi hiệu chuẩn để bắt đầu buổi mới.</p>';
+};
+
+$('repcsv').onclick=()=>{
+  const r=sessStats(), rows=[];
+  rows.push(['BAO CAO CUOI BUOI']);
+  rows.push(['bat_dau', sessStart?new Date(sessStart).toISOString():'']);
+  rows.push(['ket_thuc', sessEnd?new Date(sessEnd).toISOString():'']);
+  rows.push(['goc_camera', mode()]);
+  rows.push(['buoi_dai_giay', ms2s(r.dur)]);
+  rows.push(['thoi_gian_cham_duoc_giay', ms2s(r.J)]);
+  rows.push(['phan_tram_ngoi_dung', r.pGood==null?'':r.pGood.toFixed(1)]);
+  rows.push(['phan_tram_ngoi_sai', r.pBad==null?'':r.pBad.toFixed(1)]);
+  rows.push([]);
+  rows.push(['THEO CHO NGOI']);
+  rows.push(['cho_ngoi','phan_tram_dung','phan_tram_sai','so_lan_ghi_nhan','loi_hay_gap_nhat','thoi_gian_cham_giay','thoi_gian_sai_giay']);
+  r.per.forEach(x=>rows.push(['Chỗ '+x.slot, x.pGood==null?'':x.pGood.toFixed(1), x.pBad==null?'':x.pBad.toFixed(1),
+    x.nEv, x.kinds.length?x.kinds[0].k:'', ms2s(x.judged), ms2s(x.bad)]));
+  rows.push([]);
+  rows.push(['LOI THUONG MAC']);
+  rows.push(['kieu_sai','so_lan','tong_thoi_gian_giay','phan_tram_thoi_gian_sai']);
+  r.kl.forEach(k=>rows.push([k.k,k.n,ms2s(k.ms),k.pcent==null?'':k.pcent.toFixed(1)]));
+  rows.push([]);
+  rows.push(['TUNG LAN GHI NHAN']);
+  rows.push(['thoi_diem','cho_ngoi','kieu','giay']);
+  events.slice().reverse().forEach(e=>rows.push([e.at.toISOString(),'Chỗ '+(e.slot+1),e.kinds.join(' | '),e.dur]));
+  download(rows,'poseai_baocao_buoi_');
+};
+
 /* ===== Log chỉ số thô ===== */
 $('rec').onclick=()=>{
   /* Buoi quay 08/12/2026 mat gan het gia tri vi ghi log khi chua hieu chuan:
@@ -563,7 +690,8 @@ $('rawcsv').onclick=()=>{
   ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
 };
 function download(rows,prefix){
-  const blob=new Blob(["﻿"+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const q=v=>{ const t=v==null?'':String(v); return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const blob=new Blob(["﻿"+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download=prefix+new Date().toISOString().slice(0,10)+'.csv';
@@ -603,7 +731,9 @@ function loop(){
     const people=measureAll(res&&res.landmarks?res.landmarks:[]);
     smoothAndSign(people);
     handleCalib(people,now);
-    judge(people,now);
+    /* chan 1 giay: tab an hoac may treo thi khong cong nham mot cuc thoi gian */
+    const dt=lastTick?Math.min(now-lastTick,1000):0; lastTick=now;
+    judge(people,now,dt);
     if(logging) logRaw(people);
     draw(people);
     renderSlots(people);
@@ -748,13 +878,14 @@ function handleCalib(people,now){
    khoảng cách tới camera. Một ngưỡng chung cho tất cả sẽ báo nhầm rất nhiều.
    Có trễ nhả (hysteresis): đã bị gắn lỗi thì phải tụt xuống EXIT_RATIO lần
    ngưỡng mới coi là hết, nên giá trị dao động quanh ngưỡng không gây nhảy. */
-function judge(people,now){
+function judge(people,now,dt){
   const T=th(), side=mode()==='side';
   const seen=new Set();
   for(const p of people){
     seen.add(p.slot);
     const st=slots[p.slot]; if(!st) continue;
     st.last=now;
+    if(dt>0){ st.msSeen+=dt; if(st.base) st.msJudged+=dt; }
     if(!st.base){ p.bad=[]; p.inBad=false; continue; }
     const b=st.base, bad=[];
     /* Tre nha loi phai tinh quanh MOC cua chi so, khong phai nhan thang vao nguong.
@@ -798,6 +929,10 @@ function judge(people,now){
     /* trạng thái hiển thị theo PHIÊN, không theo từng khung: hết nhảy xanh/đỏ */
     p.inBad = st.badSince!=null;
     if(p.inBad && !p.bad.length) p.bad=st.kinds.slice(0,1);
+    if(dt>0 && st.base && p.inBad){
+      st.msBad+=dt;
+      (p.bad.length?p.bad:st.kinds).forEach(k=>{ st.msKind[k]=(st.msKind[k]||0)+dt; });
+    }
   }
   slots.forEach((st,i)=>{
     if(seen.has(i)) return;
@@ -810,6 +945,7 @@ function closeEpisode(i){
   const dur=((st.lastBadAt||st.badSince)-st.badSince)/1000;
   if(dur>=th().dwell){
     events.unshift({at:new Date(), mode:mode(), slot:i, kinds:st.kinds.slice(), dur:Math.round(dur)});
+    st.kinds.forEach(k=>{ st.nKind[k]=(st.nKind[k]||0)+1; });
     if(events.length>500) events.pop();
     renderEvents();
   }

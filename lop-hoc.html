@@ -337,12 +337,13 @@ $('root').innerHTML=`
       <div class="inner">
         <div class="chips" id="chips"></div>
         <div class="row" style="margin-bottom:4px">
+          <input id="who" class="labin" style="max-width:120px" placeholder="Người: A">
           <input id="lab" class="labin" placeholder="Nhãn hiện tại, ví dụ: ngoi_thang">
           <button id="rec">Bắt đầu ghi log</button>
           <button id="rawcsv" disabled>Tải CSV thô</button>
           <button id="rawclr" disabled>Xoá log</button>
         </div>
-        <p class="note">Bảng lần ghi nhận bên cạnh xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC ra ngưỡng thật được. Cách làm: hiệu chuẩn xong, chọn nhãn, bấm ghi, ngồi đúng kiểu đó khoảng 60 giây, rồi đổi nhãn.</p>
+        <p class="note">Bảng lần ghi nhận bên cạnh xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC ra ngưỡng thật được. Cách làm: điền mã người (A, B, C…), hiệu chuẩn, chọn nhãn, bấm ghi, ngồi đúng kiểu đó khoảng 60 giây, rồi đổi nhãn. <b>Mỗi người quay riêng một lượt</b> — nhãn dùng chung cho cả khung hình nên nhiều người ngồi cùng lúc sẽ lẫn dữ liệu. <b>nghieng_nguoi</b> là nghiêng phần thân trên (mũi lệch so với vai); <b>nghieng_ca_nguoi</b> là cả người dịch sang bên, mũi và vai đi cùng nhau — hai kiểu khác nhau, phải quay tách ra.</p>
         <p class="note" id="rawNote"></p>
       </div>
     </details>
@@ -387,7 +388,10 @@ const TARGET_FPS=6;
 const SMOOTH_N=5;        /* trung vị 5 khung ≈ 0,9 s ở 6 fps */
 const EXIT_RATIO=0.7;    /* đã bị gắn lỗi thì phải tụt xuống 70% ngưỡng mới coi là hết */
 const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
-const LAB_PRESETS=['ngoi_thang','gu_lung','do_nguoi_truoc','cui_gam','nghieng_nguoi','vai_lech','chom_gan'];
+/* nghieng_nguoi = nghieng PHAN THAN TREN (mui lech so voi vai) — chi so thLean bat duoc.
+   nghieng_ca_nguoi = ca nguoi dich sang ben, mui va vai di cung nhau — thLean KHONG thay,
+   phai co nhan rieng thi moi dung duoc nguong cho chi so dich ngang them 10/12. */
+const LAB_PRESETS=['ngoi_thang','gu_lung','do_nguoi_truoc','cui_gam','nghieng_nguoi','nghieng_ca_nguoi','vai_lech','chom_gan'];
 const RAW_MAX=200000;
 
 const KIND_TRUNK='Gù / đổ người về trước';
@@ -545,7 +549,7 @@ $('rawcsv').onclick=()=>{
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
     'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
     'hip_ok','fps','co_bao','da_hieu_chuan',
-    'giuavai_px','giuavai_m','dich_lech'];
+    'giuavai_px','giuavai_m','dich_lech','nguoi'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
     num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
@@ -555,8 +559,8 @@ $('rawcsv').onclick=()=>{
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
     num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
     r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
-    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3)
-  ])),'poseai_chiso_tho_');
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||''
+  ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
 };
 function download(rows,prefix){
   const blob=new Blob(["﻿"+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
@@ -816,11 +820,12 @@ function closeEpisode(i){
 function logRaw(people){
   if(rawLog.length>=RAW_MAX) return;
   const lab=$('lab').value.trim();
+  const who=$('who').value.trim();
   const t=new Date().toISOString();
   for(const p of people){
     const st=slots[p.slot], b=st&&st.base;
     rawLog.push({
-      t, mode:mode(), slot:p.slot, lab, fps:curFps, flag:p.inBad, cal:!!b,
+      t, mode:mode(), slot:p.slot, lab, who, fps:curFps, flag:p.inBad, cal:!!b,
       tiltRaw:p.tiltRaw, tilt:p.tilt, tiltD:(b&&b.tilt!=null&&p.tilt!=null)?p.tilt-b.tilt:null,
       dropRaw:p.dropRaw, drop:p.drop, dropD:(b&&b.drop!=null&&p.drop!=null)?p.drop-b.drop:null,
       leanRaw:p.leanRaw, lean:p.lean, leanD:(b&&b.lean!=null&&p.lean!=null)?p.lean-b.lean:null,

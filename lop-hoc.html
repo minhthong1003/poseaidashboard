@@ -323,12 +323,12 @@ $('root').innerHTML=`
         </div>
         <div class="thr hid" id="thrSide">
           <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
-          <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="20" step="1" min="2">
+          <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="35" step="1" min="2">
         </div>
         <div class="thr" style="margin-top:9px">
           <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
         </div>
-        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9%. <b>Đầu đổi 6° → 20° ngày 13/12/2026</b>, dựng trên 2 người (Thông, Đông) với mốc hiệu chuẩn thật: 6° báo nhầm 52–76% lúc ngồi thẳng; 20° báo nhầm 0–0,5% và vẫn bắt gù 97–99%, đổ người 93–98%, cúi gằm 98–99%. Báo nhầm lúc ngồi thẳng chủ yếu do cúi nhìn xuống bàn/màn hình. Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
+        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9%. <b>Đầu đổi 6° → 35° ngày 13/12/2026</b>, dựng trên 2 người (Thông, Đông) với mốc hiệu chuẩn thật. Cúi đầu viết bài, lưng thẳng cho góc đầu 25–33° nên ngưỡng phải trên mức đó: 35° báo 0,7% lúc viết bài, 0–0,4% lúc ngồi thẳng; vẫn bắt gù 94–98%, đổ người 96–99%, cúi gằm 97–99% (cố ý làm, nên thực tế có thể thấp hơn). Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
       </div>
     </details>
 
@@ -407,8 +407,11 @@ const MATCH_FRAC=0.12, DUP_FRAC=0.04, SLOT_FREE_MS=5000;
    tren anh. Log: quay ngang 2,66..6,4 ; quay mat vao camera 0,34..0,57. Duoi 1 la dang
    quay mat vao camera -> khong hieu chuan, khong cham. */
 const SIDE_MIN_R=1.0;
-const EXIT_RATIO=0.7;    /* đã bị gắn lỗi thì phải tụt xuống 70% ngưỡng mới coi là hết */
+const EXIT_RATIO=0.85;  /* đã bị gắn lỗi thì phải tụt xuống 85% ngưỡng mới coi là hết (13/12: 0,7 -> 0,85, nhả lỗi nhanh hơn) */
 const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
+/* Sua 13/12/2026: man hinh ve XANH sau 1 s ngoi dung (truoc day phai doi GRACE_MS 2,5 s).
+   Phien loi van chi dong sau GRACE_MS nen dem 'lan ghi nhan' 15 giay khong bi tach vun. */
+const SHOW_GRACE_MS=1000;
 /* nghieng_nguoi = nghieng PHAN THAN TREN (mui lech so voi vai) — chi so thLean bat duoc.
    nghieng_ca_nguoi = ca nguoi dich sang ben, mui va vai di cung nhau — thLean KHONG thay,
    phai co nhan rieng thi moi dung duoc nguong cho chi so dich ngang them 10/12. */
@@ -1030,7 +1033,7 @@ function judge(people,now,dt){
       closeEpisode(p.slot);
     }
     /* trạng thái hiển thị theo PHIÊN, không theo từng khung: hết nhảy xanh/đỏ */
-    p.inBad = st.badSince!=null;
+    p.inBad = st.badSince!=null && (bad.length>0 || now-(st.lastBadAt||st.badSince)<SHOW_GRACE_MS);
     if(p.inBad && !p.bad.length) p.bad=st.kinds.slice(0,1);
     if(dt>0 && st.base && p.inBad){
       st.msBad+=dt;

@@ -420,10 +420,15 @@ const RAW_MAX=200000;
 
 const KIND_TRUNK='Gù / đổ người về trước';
 const KIND_HEAD='Đầu chồm tới';
+/* THEM 13/12/2026: cung chi so dau, chi doi TEN loi. Log 13/12: luc cui dau (viet bai,
+   cui gam) goc gat dau ~1,1 lan goc dau; dau chom thuan (dua cam ra truoc, mat nhin thang)
+   thi gat dau nho. 0,7 la bien an toan duoi 1,1, CHUA kiem bang nhan dau_chom_toi. */
+const KIND_NOD='Cúi gằm';
+const NOD_RATIO=0.7;
 
 const MODE_NOTE={
   front:'<b>Nhìn thẳng:</b> đặt camera trước mặt học sinh. Đo được vai lệch, cúi gằm, nghiêng người, chồm tới gần, và cả người lệch sang bên (mới, chưa chấm lỗi). <b>Không đo được lưng gù</b> vì lưng bị chính người đó che.',
-  side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được gù/đổ người về trước và đầu chồm tới. Vẫn <b>không phải phép đo cột sống</b>, và <b>không tách được</b> gù lưng với đổ cả người về trước — hai cái cho ra cùng một đoạn vai→hông.'
+  side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được gù/đổ người về trước, đầu chồm tới và cúi gằm (cùng ngưỡng đầu, phân biệt bằng góc gật đầu). Vẫn <b>không phải phép đo cột sống</b>, và <b>không tách được</b> gù lưng với đổ cả người về trước — hai cái cho ra cùng một đoạn vai→hông.'
 };
 
 const video=$('v'), canvas=$('c'), ctx=canvas.getContext('2d');
@@ -1007,7 +1012,15 @@ function judge(people,now,dt){
     };
     if(side){
       if(b.trunk!=null && p.trunk!=null && over(p.trunk-b.trunk,T.trunk,KIND_TRUNK)) bad.push(KIND_TRUNK);
-      if(b.head!=null && p.head!=null && over(p.head-b.head,T.head,KIND_HEAD)) bad.push(KIND_HEAD);
+      if(b.head!=null && p.head!=null){
+        /* tre nha tinh chung cho ca hai ten, de doi ten giua phien khong lam mat tre nha */
+        const hd=p.head-b.head;
+        const on=st.kinds.includes(KIND_HEAD)||st.kinds.includes(KIND_NOD);
+        if(hd > (on ? T.head*EXIT_RATIO : T.head)){
+          const pd=(b.pitch!=null&&p.pitch!=null)?p.pitch-b.pitch:null;
+          bad.push(pd!=null && pd>=NOD_RATIO*hd ? KIND_NOD : KIND_HEAD);
+        }
+      }
     }else{
       if(over(p.tilt-b.tilt,T.tilt,'Vai lệch')) bad.push('Vai lệch');
       if(over(p.drop-b.drop,T.drop,'Cúi gằm')) bad.push('Cúi gằm');

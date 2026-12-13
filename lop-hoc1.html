@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera lớp học · PoseAI</title>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<script src="lang.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+@font-face{font-family:'Unbounded';src:url('font/Unbounded-Medium.ttf?v=2') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'SFUHelveticaLight';src:url('font/%239Slide03%20SFUHelveticaLight.ttf') format('truetype');font-weight:300;font-style:normal;font-display:swap}
+@font-face{font-family:'CousineBold';src:url('font/%239Slide03%20Cousine%20Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+/* Bố cục 13/12/2026: thanh điều hướng dọc bên trái dùng chung kiểu với index.html,
+   khung camera là phần lớn nhất, cột phải là bảng từng chỗ ngồi + lần ghi nhận.
+   Giữ nguyên màu, logo và mọi id mà phần code bên dưới dùng. */
+:root{
+  --bg:#080b13; --bg2:#0B1220; --surface:#0e2a4a; --surface2:#133758;
+  --accent:#1BB4B4; --text:#F2FAFA; --muted:#7C93A6; --border:#1C3D5E;
+  --good:#47ce42; --mid:#F2B544; --bad:#eb3a3a;
+  --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;
+  --body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
+  --mono:'CousineBold',ui-monospace,'SF Mono',Menlo,monospace;
+  --panel:color-mix(in srgb,var(--bg2) 84%,transparent);
+  --ov-04:#ffffff0a; --ov-06:#ffffff0f; --ov-08:#ffffff14; --ov-12:#ffffff1f; --ov-18:#ffffff26;
+  --glow-weak:#1BB4B422;
+  --shadow:0 18px 44px -16px #000000a0;
+  --rail:236px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:400 15px/1.5 var(--body);position:relative;min-height:100vh}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;
+  background:
+    linear-gradient(180deg,rgba(5,7,12,.45),rgba(5,7,12,.82)),
+    radial-gradient(1100px 560px at 85% -12%,var(--glow-weak),transparent 60%),
+    url('img/bg.webp') center/cover no-repeat;
+}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+b{font-weight:700}
+
+/* ===== Khung trang: thanh dọc trái + nội dung ===== */
+.app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100vh}
+#rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:0;padding:22px 14px 16px;border-right:1px solid var(--border);background:color-mix(in srgb,var(--bg2) 90%,transparent);backdrop-filter:blur(12px);z-index:40}
+.brand{display:flex;align-items:center;gap:8px;flex:none;text-decoration:none;padding:0 8px}
+.brand-mark,.brand-word{height:21px;width:auto;flex:none;display:block}
+.rail-nav{display:flex;flex-direction:column;gap:3px;margin-top:34px}
+.rail-nav a{position:relative;display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:11px;color:var(--muted);text-decoration:none;font:600 13px var(--display);letter-spacing:.01em;transition:color .15s,background-color .15s}
+.rail-nav a svg{width:18px;height:18px;flex:none;fill:currentColor}
+.rail-nav a:hover{color:var(--text);background:var(--ov-06)}
+/* mục đang mở: một "khớp" (chấm) nối "xương" (vạch) — cùng ngôn ngữ hình với logo */
+.rail-nav a.on{color:var(--text);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.rail-nav a.on svg{color:var(--accent)}
+.rail-nav a.on::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.rail-nav a.on::after{content:"";position:absolute;left:-17px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg2)}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:14px 6px 0;border-top:1px solid var(--border)}
+.rail-foot .who{color:var(--muted);font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+.rail-foot .who b{display:block;color:var(--text);font:600 12.5px var(--display);margin-bottom:2px}
+
+main{padding:30px 34px 56px;min-width:0;max-width:1480px;width:100%}
+.pagehead{display:flex;align-items:flex-end;gap:8px 24px;flex-wrap:wrap;margin-bottom:22px}
+h1{font:700 27px/1.12 var(--display);margin:0;letter-spacing:-.015em}
+.sub{color:var(--muted);font-size:13.5px;margin:0}
+.pagehead .sub{max-width:62ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,380px);gap:22px;align-items:start}
+.col-main,.col-side{min-width:0}
+.col-side{display:flex;flex-direction:column;gap:18px}
+
+/* ===== Khung camera: phần chính của trang. Viền đổi màu theo tình trạng cả lớp
+   (data-state do renderSlots đặt): xanh = ai cũng ngồi đúng, đỏ = có người đang sai. ===== */
+.viewer{border:1px solid var(--border);border-radius:20px;overflow:hidden;background:#05070c;box-shadow:var(--shadow);transition:border-color .35s,box-shadow .35s}
+.viewer[data-state="ok"]{border-color:color-mix(in srgb,var(--good) 45%,var(--border));box-shadow:var(--shadow),0 0 0 1px color-mix(in srgb,var(--good) 22%,transparent)}
+.viewer[data-state="bad"]{border-color:color-mix(in srgb,var(--bad) 70%,var(--border));box-shadow:var(--shadow),0 0 0 1px color-mix(in srgb,var(--bad) 40%,transparent),0 0 46px -12px color-mix(in srgb,var(--bad) 70%,transparent)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:11px 12px;background:color-mix(in srgb,var(--bg2) 96%,transparent);border-bottom:1px solid var(--border)}
+.fld{position:relative;display:inline-flex;align-items:center;height:38px;border:1px solid var(--border);border-radius:10px;background:var(--ov-04);transition:border-color .15s}
+.fld:hover,.fld:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,var(--border))}
+.fld .fl{padding:0 0 0 11px;color:var(--muted);font-size:12px;white-space:nowrap;pointer-events:none}
+.fld select{appearance:none;-webkit-appearance:none;height:100%;border:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237C93A6'%3E%3Cpath d='M5.8 9.1L12 15.3L18.2 9.1L16.8 7.7L12 12.5L7.2 7.7Z'/%3E%3C/svg%3E") no-repeat right 9px center/14px;color:var(--text);font:500 13.5px var(--body);padding:0 30px 0 8px;cursor:pointer;max-width:220px;text-overflow:ellipsis}
+.fld select:focus{outline:none}
+.fld select option{background:var(--bg2);color:var(--text)}
+.chk{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 11px;border:1px solid var(--border);border-radius:10px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.chk input{width:15px;height:15px;margin:0;accent-color:var(--accent);padding:0}
+.toolbar .acts{display:flex;gap:8px;margin-left:auto}
+.stage{position:relative;width:100%;aspect-ratio:4/3;background:#05070c}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mirror{transform:scaleX(-1)}
+.readout{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.readout div{display:flex;align-items:baseline;gap:7px;padding:7px 12px 7px 11px;border-radius:999px;background:#05070cc4;border:1px solid #ffffff1a;backdrop-filter:blur(6px)}
+.readout b{font:700 17px var(--mono);line-height:1;font-variant-numeric:tabular-nums}
+.readout span{color:#b9c9d4;font-size:12px}
+.readout .bad b{color:var(--bad)}
+.stage .veil{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:var(--muted);font-size:14.5px;background:radial-gradient(60% 50% at 50% 45%,#0e2a4a66,transparent 70%),#05070c}
+.stage .veil span{max-width:40ch;line-height:1.65}
+.stage .veil span::before{content:"";display:block;width:54px;height:54px;margin:0 auto 16px;border-radius:50%;border:1px solid var(--border);background:var(--ov-04) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231BB4B4'%3E%3Cpath d='M4 7h3.2l1.4-2h6.8l1.4 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm8 3.1a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z'/%3E%3C/svg%3E") center/24px no-repeat}
+
+/* ===== Dải nhắc hiệu chuẩn: lỗi mất cả buổi quay 08/12 nên phải thật rõ ===== */
+.callout{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 0;padding:13px 14px 13px 18px;border:1px solid color-mix(in srgb,var(--mid) 55%,transparent);border-radius:14px;background:color-mix(in srgb,var(--mid) 9%,var(--bg2))}
+.callout p{margin:0;font-size:14px;flex:1;min-width:220px}
+.callout.hid{display:none}
+
+.msg{color:var(--mid);font-size:13.5px;margin:12px 2px 0;min-height:0}
+.msg:empty{display:none}
+.note{color:var(--muted);font-size:12.5px;margin:10px 0 0;line-height:1.6;max-width:96ch}
+.note b{color:color-mix(in srgb,var(--text) 82%,var(--muted))}
+#modeNote{margin:14px 2px 0}
+
+/* ===== Khối nội dung ===== */
+.panel{border:1px solid var(--border);border-radius:16px;background:var(--panel);backdrop-filter:blur(6px)}
+.panel>h2{display:flex;align-items:center;gap:10px;font:700 14.5px var(--display);margin:0;padding:16px 18px 0;letter-spacing:-.005em}
+.panel>.body{padding:13px 18px 18px}
+#repPanel{margin-top:22px}
+
+/* ===== Từng chỗ ngồi: mỗi chỗ một khối, vạch màu bên trái là tình trạng ===== */
+.seat{position:relative;padding:13px 14px 12px 18px;margin-bottom:9px;border:1px solid var(--border);border-radius:12px;background:var(--ov-04);transition:background-color .25s,border-color .25s}
+.seat:last-child{margin-bottom:0}
+.seat::before{content:"";position:absolute;left:-1px;top:11px;bottom:11px;width:3px;border-radius:0 3px 3px 0;background:var(--muted)}
+.seat .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.seat .nm{font:700 14px var(--display);flex:none}
+.seat .state{margin-left:auto;font-size:12.5px;font-weight:700;text-align:right;line-height:1.35}
+.seat.ok::before{background:var(--good)}
+.seat.ok .state{color:var(--good)}
+.seat.warn{background:color-mix(in srgb,var(--bad) 10%,transparent);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.seat.warn::before{background:var(--bad)}
+.seat.warn .state{color:#ff8a80}
+.seat.uncal::before{background:var(--mid)}
+.seat.uncal .state{color:var(--mid)}
+.seat.empty{background:none;border-style:dashed;padding-top:11px;padding-bottom:11px}
+.seat.empty::before{display:none}
+.seat.empty .top{margin-bottom:0}
+.seat.empty .nm{color:var(--muted)}
+.seat.empty .state{color:var(--muted);font-weight:400}
+
+/* ===== Thước đo lệch: vạch mốc ở 1/3, vạch ngưỡng ở 2/3, vùng vượt ngưỡng tô màu.
+   Lệch so với mốc riêng từng người, có một điểm bắt lỗi — nhìn là biết còn cách ngưỡng bao xa. ===== */
+.gauge{display:grid;grid-template-columns:56px 1fr 64px;align-items:center;gap:11px;margin-bottom:7px}
+.gauge:last-child{margin-bottom:0}
+.gauge .gl{color:var(--muted);font-size:12.5px}
+.gauge .gv{font:700 13px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;height:14px;border-radius:7px;background:var(--ov-06);overflow:hidden}
+.track .trip{position:absolute;top:0;bottom:0;left:66.667%;right:0;background:#eb3a3a24}
+.track .zero{position:absolute;top:0;bottom:0;left:33.333%;width:1px;background:var(--ov-18)}
+.track .mark{position:absolute;top:0;bottom:0;left:66.667%;width:2px;background:var(--muted)}
+.track .fill{position:absolute;top:3px;bottom:3px;border-radius:3px;background:var(--accent);transition:left .15s,width .15s}
+.track .fill.over{background:var(--bad)}
+.track .fill.under{background:var(--good)}
+.gauge.dim .gv,.gauge.dim .gl{color:var(--muted);opacity:.75}
+
+/* đếm thời gian tiến tới ghi nhận — cho thấy quy tắc 15 giây */
+.dwell{display:grid;grid-template-columns:1fr 78px;align-items:center;gap:11px;margin-top:10px}
+.dwell .bar{height:5px;border-radius:3px;background:var(--ov-08);overflow:hidden}
+.dwell .bar i{display:block;height:100%;background:var(--bad)}
+.dwell .t{font:700 12px var(--mono);color:#ff8a80;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ===== Báo cáo cuối buổi ===== */
+.rep-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.rep-kpis>div{padding:12px 14px;border-left:1px solid var(--border)}
+.rep-kpis>div:first-child{border-left:0}
+.rep-kpis .v{font:700 25px/1.1 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
+.rep-sub{color:var(--muted);font-size:12.5px;margin:16px 0 6px}
+
+/* ===== Công cụ: gập vào ngăn, vì không phải thứ xem hằng ngày ===== */
+.tools{margin-top:22px;border:1px solid var(--border);border-radius:16px;background:var(--panel);overflow:hidden}
+details.tool{border-top:1px solid var(--border)}
+details.tool:first-child{border-top:0}
+details.tool>summary{cursor:pointer;padding:15px 18px;font:700 13.5px var(--display);list-style:none;display:flex;align-items:center;gap:11px;transition:background-color .15s}
+details.tool>summary:hover{background:var(--ov-04)}
+details.tool>summary::-webkit-details-marker{display:none}
+details.tool>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+details.tool[open]>summary::before{transform:rotate(45deg)}
+details.tool>summary .hint{margin-left:auto;font:400 12.5px var(--body);color:var(--muted);text-align:right}
+details.tool>.inner{padding:2px 18px 18px 36px}
+#privacyNote{position:relative;padding-left:26px;margin-top:18px}
+#privacyNote::before{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237C93A6'%3E%3Cpath d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.8-4.8 1.4 1.4-6.2 6.2Z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 13px}
+button{cursor:pointer;font:600 13.5px var(--body);background:var(--ov-06);transition:background-color .15s,border-color .15s,filter .15s,transform .1s}
+button:hover:not(:disabled){background:var(--ov-12);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06141f;font-family:var(--display);font-size:13px;letter-spacing:.01em}
+button.primary:hover:not(:disabled){filter:brightness(1.1);background:var(--accent);border-color:var(--accent)}
+button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+button.rec:hover:not(:disabled){background:var(--bad);filter:brightness(1.1)}
+.toolbar button{height:38px;padding:0 15px}
+input{background:var(--ov-04)}
+input:focus{outline:none;border-color:var(--accent)}
+.thr{display:grid;grid-template-columns:1fr auto;gap:9px 14px;align-items:center;font-size:13.5px;max-width:520px}
+.thr input{width:96px;padding:6px 9px;font-family:var(--mono);font-size:13px;text-align:right}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+.chips button{font:700 12px var(--mono);padding:6px 11px;border-radius:999px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#06141f}
+.labin{flex:1;min-width:160px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font:600 12px var(--body);position:sticky;top:0;background:color-mix(in srgb,var(--bg2) 96%,transparent)}
+td.mono{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.tw{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:11px}
+.tw table tr:last-child td{border-bottom:0}
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:28px 26px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+.hid{display:none!important}
+
+@media(max-width:1180px){
+  .layout{grid-template-columns:minmax(0,1fr) 330px}
+}
+@media(max-width:1040px){
+  /* màn hẹp: thứ tự đọc là xem camera -> ai đang ngồi sai -> báo cáo -> đã ghi gì,
+     công cụ và ghi chú xuống dưới. display:contents để xếp lại mà không đổi HTML. */
+  .layout{display:flex;flex-direction:column;gap:16px}
+  .col-main,.col-side{display:contents}
+  .viewer{order:1} #calBar{order:2;margin:0} .msg{order:3;margin:0}
+  #seatPanel{order:4} #repPanel{order:5;margin:0} #evPanel{order:6}
+  #modeNote{order:7;margin:0} .tools{order:8;margin:0} #privacyNote{order:9;margin:0}
+}
+@media(max-width:900px){
+  .app{display:block}
+  #rail{position:sticky;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--border)}
+  .rail-nav{flex-direction:row;margin:0;order:3;width:100%;gap:4px;background:var(--ov-04);border:1px solid var(--border);border-radius:999px;padding:3px}
+  .rail-nav a{flex:1;justify-content:center;padding:8px 10px;border-radius:999px;font-size:12px}
+  .rail-nav a.on{background:var(--accent);color:#06141f}
+  .rail-nav a.on svg{color:#06141f}
+  .rail-nav a.on::before,.rail-nav a.on::after{display:none}
+  .rail-foot{margin:0 0 0 auto;padding:0;border:0;flex-direction:row;align-items:center}
+  .rail-foot .who{display:none}
+  .brand-mark,.brand-word{height:18px}
+  .brand{padding:0}
+  main{padding:18px 14px 44px}
+  h1{font-size:22px}
+  .readout{left:8px;right:8px;bottom:8px;gap:6px}
+  .readout div{padding:5px 9px}
+  .readout b{font-size:14px}
+  .toolbar .acts{flex:1 1 100%}
+  .fld{flex:1 1 140px}
+  .fld select{flex:1;max-width:none}
+  .toolbar button{flex:1}
+  details.tool>.inner{padding-left:18px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+/* =========================================================================
+   Camera lớp học — nhận tư thế ngồi sai bằng camera máy tính.
+   Bản demo thay cho hệ thống camera của trường (chưa lắp).
+
+   HÌNH ẢNH KHÔNG RỜI KHỎI MÁY NÀY. Việc nhận tư thế chạy hẳn trong trình
+   duyệt. Trang này chưa ghi gì lên cloud.
+
+   Chỉ tài khoản nhà trường (role 'admin') mở được.
+
+   HAI CHẾ ĐỘ GÓC CAMERA, đo hai bộ chỉ số khác hẳn nhau:
+   - Nhìn thẳng: vai lệch, cúi gằm, nghiêng người, chồm tới gần.
+   - Nhìn ngang: gù/đổ người về trước, đầu chồm tới.
+
+   GIỚI HẠN PHẢI NHỚ: BlazePose không có điểm khớp nào từ vai (11,12) xuống
+   hông (23,24), nên KHÔNG đo được độ cong cột sống. Mọi chỉ số ở đây là dấu
+   hiệu gián tiếp của ngồi sai, không phải phép đo cột sống.
+   Góc tai–vai ở đây KHÔNG phải CVA trong y văn (CVA đo từ đốt sống C7, mô
+   hình này không có C7), nên không dùng được ngưỡng 48 độ của các bài báo.
+   Gù lưng và đổ cả người về trước cho ra CÙNG một đoạn vai→hông, nên hai cái
+   đó không tách được — vì vậy nhãn ghi là "Gù / đổ người về trước".
+
+   SỬA 08/12/2026 sau lần thử camera thật đầu tiên (FPS 5.7, báo nhầm lúc
+   ngồi thẳng, khung xương vẽ lệch):
+   1) BUG: hướng mặt (sign) tính lại mỗi khung từ mũi so với tai. Khi mũi và
+      tai gần trùng theo trục x thì sign đảo, làm góc thân/đầu đổi dấu, và
+      người ngồi thẳng bị tính thành lệch rất lớn. Nay sign được CHỐT lúc
+      hiệu chuẩn và dùng lại, không tính lại từng khung.
+   2) Làm mượt bằng TRUNG VỊ 5 khung gần nhất cho mọi chỉ số, nên một khung
+      nhảy không kéo kết quả theo.
+   3) Có trễ nhả lỗi (hysteresis) và thời gian ân hạn: một khung tốt lẻ không
+      còn xoá phiên lỗi đang đếm, và màu khung AR theo phiên chứ không theo
+      từng khung — hết nhảy xanh/đỏ.
+   4) Chọn được model lite/full. Đo FPS thật rồi chọn, không đoán.
+   5) Ghi log chỉ số thô kèm nhãn, xuất CSV — dùng để dựng ngưỡng bằng dữ
+      liệu thật. CSV sự kiện cũ KHÔNG dùng được cho việc này vì nó là kết quả
+      đã đi qua ngưỡng rồi.
+   ========================================================================= */
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const SUPABASE_URL='https://ghphefcczrkuumerciey.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_xcRyiuFhNOm8dAJ0u8NLpg_QAM4oypE';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const brandHTML=`<a class="brand" href="index.html">`
+  +`<img class="brand-mark" src="img/logo.svg" alt="">`
+  +`<img class="brand-word" src="img/logo-text.svg" alt="PoseAI"></a>`;
+
+function gateScreen(title,body,linkText){
+  $('root').innerHTML=`<div class="center"><div class="card" style="max-width:430px;text-align:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px">${brandHTML}<div data-lang-slot></div></div>
+    <h1 style="margin-bottom:8px">${esc(title)}</h1>
+    <p class="sub">${esc(body)}</p>
+    <p style="margin-top:16px"><a href="index.html">${esc(linkText)}</a></p>
+  </div></div>`;
+}
+
+/* ===== Cổng quyền: phải đăng nhập và phải là nhà trường ===== */
+const {data:sess}=await sb.auth.getSession();
+if(!sess||!sess.session){
+  gateScreen('Chưa đăng nhập','Mở trang quản lý và đăng nhập bằng tài khoản nhà trường trước.','Về trang quản lý');
+  throw new Error('chua dang nhap');
+}
+let isAdmin=false; const who=sess.session.user.email||'';
+try{
+  const {data,error}=await sb.rpc('my_roles');
+  if(error) throw error;
+  isAdmin=((data&&data.staff)||[]).some(r=>r&&r.role==='admin');
+}catch(e){
+  gateScreen('Không đọc được quyền','Lỗi khi hỏi máy chủ: '+(e.message||e),'Về trang quản lý');
+  throw e;
+}
+if(!isAdmin){
+  gateScreen('Chỉ dành cho tài khoản nhà trường','Tài khoản '+who+' không có quyền mở camera lớp học. Tính năng này chỉ dành cho tài khoản nhà trường.','Về trang quản lý');
+  throw new Error('khong phai admin');
+}
+
+/* ===== Giao diện ===== */
+$('root').innerHTML=`
+<div class="app">
+<aside id="rail">
+  ${brandHTML}
+  <nav class="rail-nav" aria-label="Điều hướng">
+    <a href="index.html"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Bảng điều khiển</span></a>
+    <a href="lop-hoc.html" class="on" aria-current="page"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 7h3.2l1.4-2h6.8l1.4 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm8 3.1a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/></svg><span>Camera lớp học</span></a>
+  </nav>
+  <div class="rail-foot">
+    <div data-lang-slot></div>
+    <div class="who"><b>Tài khoản nhà trường</b><span data-notr>${esc(who)}</span></div>
+  </div>
+</aside>
+<main>
+  <div class="pagehead">
+    <h1>Camera lớp học</h1>
+    <p class="sub">Theo dõi tư thế ngồi bằng camera máy tính, thay cho hệ thống camera của trường chưa lắp</p>
+  </div>
+
+  <div class="layout">
+  <div class="col-main">
+    <div class="viewer" id="viewer" data-state="off">
+      <div class="toolbar">
+        <label class="fld"><span class="fl">Góc</span><select id="viewmode" aria-label="Góc camera">
+          <option value="front">Nhìn thẳng</option>
+          <option value="side">Nhìn ngang</option>
+        </select></label>
+        <label class="fld"><span class="fl">Camera</span><select id="cam" aria-label="Chọn camera"></select></label>
+        <label class="fld"><span class="fl">Model</span><select id="model" aria-label="Mô hình nhận tư thế">
+          <option value="full" selected>Đủ (full)</option>
+          <option value="lite">Nhẹ (lite)</option>
+        </select></label>
+        <label class="fld"><span class="fl">Số chỗ</span><select id="nmax" aria-label="Số chỗ ngồi">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+        </select></label>
+        <label class="chk"><input type="checkbox" id="mir" checked> Lật gương</label>
+        <div class="acts">
+          <button id="start" class="primary">Bật camera</button>
+          <button id="stop" disabled>Dừng</button>
+        </div>
+      </div>
+      <div class="stage">
+        <video id="v" playsinline muted></video>
+        <canvas id="c"></canvas>
+        <div class="veil" id="veil"><span>Bấm <b>Bật camera</b> để bắt đầu. Hình ảnh xử lý ngay trong trình duyệt này.</span></div>
+        <div class="readout">
+          <div><b id="fps">0</b><span>khung/giây</span></div>
+          <div><b id="ndet">0</b><span>người</span></div>
+          <div class="bad"><b id="nbad">0</b><span>đang sai</span></div>
+          <div><b id="nev">0</b><span>đã ghi</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout hid" id="calBar">
+      <p id="calibNote">Ngồi thẳng rồi bấm hiệu chuẩn. Chưa có mốc thì trang không chấm được tư thế và không ghi log được.</p>
+      <button id="calib" class="primary" disabled>Hiệu chuẩn 10 giây</button>
+    </div>
+
+    <p class="msg" id="msg"></p>
+    <p class="note" id="modeNote"></p>
+
+    <div class="panel" id="repPanel">
+      <h2>Báo cáo cuối buổi</h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:12px">
+          <button id="endses" class="primary" disabled>Kết thúc buổi</button>
+          <button id="repcsv" disabled>Xuất báo cáo</button>
+          <button id="repclr" disabled>Buổi mới</button>
+        </div>
+        <div id="repBody"><p class="note">Bấm <b>Kết thúc buổi</b> khi hết tiết: trang tắt camera, chốt những lỗi còn đang đếm dở, rồi tổng hợp tỉ lệ ngồi đúng, ngồi sai và các lỗi hay mắc nhất. Chỉ tính quãng thời gian <b>có người trong khung và đã hiệu chuẩn</b> — lúc chưa hiệu chuẩn hoặc không có ai thì không chấm được nên không đưa vào mẫu số.</p></div>
+      </div>
+    </div>
+
+    <div class="tools">
+      <details class="tool">
+        <summary>Ngưỡng chấm <span class="hint">sửa được ngay, áp dụng tức thì</span></summary>
+        <div class="inner">
+          <div class="thr" id="thrFront">
+            <span>Vai lệch quá (độ)</span><input type="number" id="thTilt" value="3" step="0.5" min="0.5">
+            <span>Cúi gằm quá (tỉ lệ)</span><input type="number" id="thDrop" value="0.05" step="0.01" min="0.01">
+            <span>Nghiêng người quá (tỉ lệ)</span><input type="number" id="thLean" value="0.09" step="0.01" min="0.01">
+            <span>Chồm tới gần quá (lần)</span><input type="number" id="thNear" value="1.15" step="0.01" min="1.02">
+            <span>Cả người lệch sang bên (tỉ lệ)</span><input type="number" id="thShift" value="0" step="0.01" min="0">
+          </div>
+          <div class="thr hid" id="thrSide">
+            <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
+            <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="35" step="1" min="2">
+          </div>
+          <div class="thr" style="margin-top:9px">
+            <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
+          </div>
+          <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9%. <b>Đầu đổi 6° → 35° ngày 13/12/2026</b>, dựng trên 2 người (Thông, Đông) với mốc hiệu chuẩn thật. Cúi đầu viết bài, lưng thẳng cho góc đầu 25–33° nên ngưỡng phải trên mức đó: 35° báo 0,7% lúc viết bài, 0–0,4% lúc ngồi thẳng; vẫn bắt gù 94–98%, đổ người 96–99%, cúi gằm 97–99% (cố ý làm, nên thực tế có thể thấp hơn). Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
+        </div>
+      </details>
+
+      <details class="tool">
+        <summary>Ghi dữ liệu để dựng ngưỡng <span class="hint" id="rawHint">chưa ghi dòng nào</span></summary>
+        <div class="inner">
+          <div class="chips" id="chips"></div>
+          <div class="row" style="margin-bottom:4px">
+            <input id="who" class="labin" style="max-width:120px" placeholder="Người: A">
+            <input id="lab" class="labin" placeholder="Nhãn hiện tại, ví dụ: ngoi_thang">
+            <button id="rec">Bắt đầu ghi log</button>
+            <button id="rawcsv" disabled>Tải CSV thô</button>
+            <button id="rawclr" disabled>Xoá log</button>
+          </div>
+          <p class="note">Bảng lần ghi nhận xuất <b>sự kiện đã qua ngưỡng</b> nên không dùng để chỉnh ngưỡng được. Ô này ghi <b>chỉ số thô từng khung hình kèm nhãn</b> — đó mới là thứ quét ROC ra ngưỡng thật được. Cách làm: điền mã người (A, B, C…), hiệu chuẩn, chọn nhãn, bấm ghi, ngồi đúng kiểu đó khoảng 60 giây, rồi đổi nhãn. <b>Mỗi người quay riêng một lượt</b> — nhãn dùng chung cho cả khung hình nên nhiều người ngồi cùng lúc sẽ lẫn dữ liệu. <b>nghieng_nguoi</b> là nghiêng phần thân trên (mũi lệch so với vai); <b>nghieng_ca_nguoi</b> là cả người dịch sang bên, mũi và vai đi cùng nhau — hai kiểu khác nhau, phải quay tách ra.</p>
+          <p class="note" id="rawNote"></p>
+        </div>
+      </details>
+    </div>
+
+    <p class="note" id="privacyNote"><b>Hình ảnh không rời khỏi máy này.</b> Việc nhận tư thế chạy hẳn trong trình duyệt, không có khung hình nào được gửi lên máy chủ. Bản này chưa ghi dữ liệu lên cloud — các lần ghi nhận chỉ nằm trong bảng trên trang này cho tới khi bạn tải về.</p>
+  </div>
+
+  <div class="col-side">
+    <div class="panel" id="seatPanel">
+      <h2>Từng chỗ ngồi</h2>
+      <div class="body" id="slots"><p class="sub">Chưa bật camera.</p></div>
+    </div>
+
+    <div class="panel" id="evPanel">
+      <h2>Lần ghi nhận</h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:12px">
+          <button id="csv" disabled>Tải CSV</button>
+          <button id="clr" disabled>Xoá danh sách</button>
+        </div>
+        <div class="tw">
+          <table><thead><tr><th>Lúc</th><th>Chỗ</th><th>Kiểu</th><th>Giây</th></tr></thead><tbody id="evb"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</main>
+</div>`;
+
+/* ===== Hằng số =====
+   BlazePose 33 điểm. Từ vai (11,12) xuống hông (23,24) KHÔNG có điểm nào,
+   nên không có cách nào đo độ cong của lưng từ bộ điểm này. */
+const NOSE=0, EAR_L=7, EAR_R=8, SHO_L=11, SHO_R=12, HIP_L=23, HIP_R=24;
+const BONES_FRONT=[[SHO_L,SHO_R],[EAR_L,NOSE],[EAR_R,NOSE],[SHO_L,EAR_L],[SHO_R,EAR_R]];
+const MIN_VIS=0.4;
+const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL_URL={
+  lite:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
+};
+const MAX_EPISODE_S=120;
+const TARGET_FPS=6;
+const SMOOTH_N=5;        /* trung vị 5 khung ≈ 0,9 s ở 6 fps */
+/* Sua 13/12/2026: gan cho ngoi theo VI TRI, khong theo thu hang trai->phai moi khung.
+   MATCH_FRAC: nguoi cach tam cho ngoi qua 12% be ngang khung thi khong coi la nguoi do.
+   DUP_FRAC: hai bo diem cach nhau duoi 4% la MediaPipe tra trung mot nguoi, bo bot. */
+const MATCH_FRAC=0.12, DUP_FRAC=0.04, SLOT_FREE_MS=5000;
+/* Sua 13/12/2026 (log poseai_tho_nguoiA_side_2026-12-13): goc ngang chi dung khi nguoi
+   THAT SU quay ngang voi camera. ti_le_ngang = do chenh sau (z) trai-phai / be rong vai
+   tren anh. Log: quay ngang 2,66..6,4 ; quay mat vao camera 0,34..0,57. Duoi 1 la dang
+   quay mat vao camera -> khong hieu chuan, khong cham. */
+const SIDE_MIN_R=1.0;
+const EXIT_RATIO=0.85;  /* đã bị gắn lỗi thì phải tụt xuống 85% ngưỡng mới coi là hết (13/12: 0,7 -> 0,85, nhả lỗi nhanh hơn) */
+const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
+/* Sua 13/12/2026: man hinh ve XANH sau 1 s ngoi dung (truoc day phai doi GRACE_MS 2,5 s).
+   Phien loi van chi dong sau GRACE_MS nen dem 'lan ghi nhan' 15 giay khong bi tach vun. */
+const SHOW_GRACE_MS=1000;
+/* nghieng_nguoi = nghieng PHAN THAN TREN (mui lech so voi vai) — chi so thLean bat duoc.
+   nghieng_ca_nguoi = ca nguoi dich sang ben, mui va vai di cung nhau — thLean KHONG thay,
+   phai co nhan rieng thi moi dung duoc nguong cho chi so dich ngang them 10/12. */
+const LAB_PRESETS=['ngoi_thang','gu_lung','do_nguoi_truoc','cui_gam','nghieng_nguoi','nghieng_ca_nguoi','vai_lech','chom_gan'];
+const RAW_MAX=200000;
+
+const KIND_TRUNK='Gù / đổ người về trước';
+const KIND_HEAD='Đầu chồm tới';
+/* THEM 13/12/2026: cung chi so dau, chi doi TEN loi. Log 13/12: luc cui dau (viet bai,
+   cui gam) goc gat dau ~1,1 lan goc dau; dau chom thuan (dua cam ra truoc, mat nhin thang)
+   thi gat dau nho. 0,7 la bien an toan duoi 1,1, CHUA kiem bang nhan dau_chom_toi. */
+const KIND_NOD='Cúi gằm';
+const NOD_RATIO=0.7;
+
+const MODE_NOTE={
+  front:'<b>Nhìn thẳng:</b> đặt camera trước mặt học sinh. Đo được vai lệch, cúi gằm, nghiêng người, chồm tới gần, và cả người lệch sang bên (mới, chưa chấm lỗi). <b>Không đo được lưng gù</b> vì lưng bị chính người đó che.',
+  side:'<b>Nhìn ngang:</b> đặt camera ở bên hông dãy bàn, ngang tầm vai. Đo được gù/đổ người về trước, đầu chồm tới và cúi gằm (cùng ngưỡng đầu, phân biệt bằng góc gật đầu). Vẫn <b>không phải phép đo cột sống</b>, và <b>không tách được</b> gù lưng với đổ cả người về trước — hai cái cho ra cùng một đoạn vai→hông.'
+};
+
+const video=$('v'), canvas=$('c'), ctx=canvas.getContext('2d');
+let landmarker=null, stream=null, running=false, lastVideoT=-1, lastProc=0;
+let slots=[], events=[], calibUntil=0, calibBuf=[];
+/* Dem thoi gian cho bao cao cuoi buoi. Bang "Lan ghi nhan" chi co phien sai da qua
+   15 giay, khong noi duoc bao nhieu phan tram thoi gian ngoi dung, nen phai cong don
+   thoi luong tung khung hinh o day. */
+let sessStart=0, sessEnd=0, lastTick=0;
+const newSlot=o=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0,signRun:0,
+  cx:null, seenAt:0, sideRun:null, sideWin:[],
+  msSeen:o?o.msSeen:0, msJudged:o?o.msJudged:0, msBad:o?o.msBad:0,
+  msKind:o?o.msKind:{}, nKind:o?o.nKind:{}});
+let logging=false, rawLog=[], curFps=0;
+const stamps=[];
+
+const mode=()=>$('viewmode').value;
+const th=()=>({
+  tilt:+$('thTilt').value, drop:+$('thDrop').value, lean:+$('thLean').value, near:+$('thNear').value,
+  trunk:+$('thTrunk').value, head:+$('thHead').value, shift:+$('thShift').value,
+  dwell:+$('thDwell').value
+});
+const msg=t=>{$('msg').textContent=t||''};
+const hhmmss=d=>d.toLocaleTimeString('vi-VN',{hour12:false});
+const med=arr=>{
+  const v=arr.filter(x=>x!=null&&!isNaN(x)).sort((a,b)=>a-b);
+  return v.length?v[Math.floor(v.length/2)]:null;
+};
+const num=(x,d)=>(x==null||isNaN(x))?'':(+x).toFixed(d==null?3:d);
+
+/* ===== Nhãn cho log ===== */
+$('chips').innerHTML=LAB_PRESETS.map(l=>`<button type="button" data-lab="${esc(l)}">${esc(l)}</button>`).join('');
+$('chips').onclick=e=>{
+  const b=e.target.closest('button[data-lab]'); if(!b) return;
+  $('lab').value=b.dataset.lab;
+  [...$('chips').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));
+};
+
+function applyMode(){
+  const side=mode()==='side';
+  $('thrFront').classList.toggle('hid',side);
+  $('thrSide').classList.toggle('hid',!side);
+  $('modeNote').innerHTML=MODE_NOTE[mode()];
+  /* Hai chế độ đo hai bộ chỉ số khác nhau nên mốc hiệu chuẩn cũ hết nghĩa */
+  if(slots.length){
+    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]; s.signRun=0; s.sideRun=null; s.sideWin=[]});
+    $('calibNote').textContent='Đổi góc camera rồi — cần hiệu chuẩn lại';
+  }
+}
+$('viewmode').onchange=applyMode;
+applyMode();
+
+async function listCams(){
+  try{
+    const devs=await navigator.mediaDevices.enumerateDevices();
+    const cams=devs.filter(d=>d.kind==='videoinput');
+    $('cam').innerHTML=cams.length
+      ? cams.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'Camera '+(i+1))}</option>`).join('')
+      : '<option value="">Không thấy camera</option>';
+  }catch(e){ $('cam').innerHTML='<option value="">Không đọc được danh sách camera</option>'; }
+}
+listCams();
+
+async function createLandmarker(delegate,numPoses){
+  const fileset=await FilesetResolver.forVisionTasks(WASM);
+  const url=MODEL_URL[$('model').value]||MODEL_URL.full;
+  return PoseLandmarker.createFromOptions(fileset,{
+    baseOptions:{modelAssetPath:url,delegate},
+    runningMode:'VIDEO', numPoses
+  });
+}
+
+$('start').onclick=async()=>{
+  $('start').disabled=true;
+  try{
+    msg('Đang bật camera…');
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    const id=$('cam').value;
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:id?{deviceId:{exact:id},width:{ideal:960},height:{ideal:720}}
+              :{width:{ideal:960},height:{ideal:720}},
+      audio:false
+    });
+    video.srcObject=stream; await video.play();
+    listCams();
+    applyMirror();
+
+    const n=+$('nmax').value;
+    msg('Đang tải mô hình, lần đầu có thể mất vài giây…');
+    let onCpu=false;
+    try{ landmarker=await createLandmarker('GPU',n); }
+    catch(e){ landmarker=await createLandmarker('CPU',n); onCpu=true; }
+
+    /* bat lai camera giua buoi thi giu bo dem; chi 'Buoi moi' moi xoa */
+    const oldSlots=slots;
+    slots=Array.from({length:n},(_,i)=>newSlot(sessEnd?null:oldSlots[i]));
+    if(!sessStart||sessEnd) sessStart=Date.now();
+    sessEnd=0; lastTick=0;
+    $('endses').disabled=false;
+    running=true; lastVideoT=-1; lastProc=0; stamps.length=0;
+    renderSlots([]);
+    $('stop').disabled=false; $('calib').disabled=false;
+    $('calibNote').textContent='Ngồi thẳng rồi bấm';
+    msg((onCpu?'Đang chạy bằng CPU vì GPU không dùng được — sẽ chậm hơn. ':'Đang chạy. ')
+        +'Cho học sinh ngồi thẳng rồi bấm Hiệu chuẩn 10 giây.');
+    requestAnimationFrame(loop);
+  }catch(e){
+    msg('Lỗi: '+(e.message||e));
+    $('start').disabled=false;
+  }
+};
+
+$('stop').onclick=()=>{
+  running=false;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  slots.forEach((s,i)=>closeEpisode(i));
+  $('start').disabled=false; $('stop').disabled=true; $('calib').disabled=true;
+  msg('Đã dừng.');
+};
+
+$('mir').onchange=applyMirror;
+function applyMirror(){
+  const on=$('mir').checked;
+  video.classList.toggle('mirror',on);
+  canvas.classList.toggle('mirror',on);
+}
+
+$('calib').onclick=()=>{
+  calibUntil=performance.now()+10000;
+  calibBuf=slots.map(()=>[]);
+  $('calibNote').textContent='Đang hiệu chuẩn…';
+};
+
+$('clr').onclick=()=>{ events=[]; renderEvents(); };
+$('csv').onclick=()=>{
+  const rows=[['thoi_diem','goc_camera','cho_ngoi','kieu','giay']].concat(
+    events.map(e=>[e.at.toISOString(),e.mode,e.slot+1,e.kinds.join('|'),e.dur])
+  );
+  download(rows,'poseai_ngoi_');
+};
+
+/* ===== Bao cao cuoi buoi =====
+   Mau so la thoi gian CO NGUOI trong khung VA da hieu chuan. Luc chua hieu chuan
+   khong cham duoc nen khong tinh, neu khong ti le ngoi dung se bi thoi len. */
+const ms2s=m=>Math.round(m/1000);
+const dmin=m=>{const t=Math.round(m/1000); return t<60?t+' giây':Math.floor(t/60)+' phút '+(t%60)+' giây';};
+const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+
+function sessStats(){
+  const per=slots.map((st,i)=>{
+    const j=st.msJudged, b=Math.min(st.msBad,j);
+    const ks=Object.keys(st.msKind).map(k=>({k,ms:st.msKind[k],n:st.nKind[k]||0})).sort((a,c)=>c.ms-a.ms);
+    return {slot:i+1, seen:st.msSeen, judged:j, bad:b,
+            pGood:j?100*(j-b)/j:null, pBad:j?100*b/j:null,
+            nEv:events.filter(e=>e.slot===i).length, kinds:ks};
+  }).filter(r=>r.seen>0);
+  const J=per.reduce((a,r)=>a+r.judged,0), B=per.reduce((a,r)=>a+r.bad,0);
+  const agg={};
+  slots.forEach(st=>Object.keys(st.msKind).forEach(k=>{
+    agg[k]=agg[k]||{ms:0,n:0}; agg[k].ms+=st.msKind[k]; agg[k].n+=(st.nKind[k]||0);
+  }));
+  const kl=Object.keys(agg).map(k=>({k,ms:agg[k].ms,n:agg[k].n,pcent:B?100*agg[k].ms/B:null}))
+    .sort((a,c)=>c.ms-a.ms);
+  return {per,J,B,pGood:J?100*(J-B)/J:null,pBad:J?100*B/J:null,kl,
+          dur:(sessEnd||Date.now())-(sessStart||Date.now())};
+}
+
+function renderReport(){
+  const r=sessStats();
+  $('repcsv').disabled=!r.per.length;
+  if(!r.per.length){
+    $('repBody').innerHTML='<p class="note">Buổi này chưa có gì chấm được — chưa hiệu chuẩn, hoặc không có ai trong khung hình.</p>';
+    return;
+  }
+  const seats=r.per.map(x=>`<tr><td>Chỗ ${x.slot}</td><td class="mono">${pc(x.pGood)}</td>`
+    +`<td class="mono">${pc(x.pBad)}</td><td class="mono">${x.nEv}</td>`
+    +`<td>${x.kinds.length?esc(x.kinds[0].k):'—'}</td><td class="mono">${dmin(x.judged)}</td></tr>`).join('');
+  const kinds=r.kl.length
+    ? r.kl.map(k=>`<tr><td>${esc(k.k)}</td><td class="mono">${k.n}</td>`
+        +`<td class="mono">${dmin(k.ms)}</td><td class="mono">${pc(k.pcent)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="sub" style="color:var(--muted)">Không có lỗi nào được ghi nhận.</td></tr>';
+  $('repBody').innerHTML=
+    `<div class="rep-kpis">`
+    +`<div><div class="sub">Ngồi đúng</div><div class="v" style="color:var(--good)">${pc(r.pGood)}</div></div>`
+    +`<div><div class="sub">Ngồi sai</div><div class="v" style="color:var(--bad)">${pc(r.pBad)}</div></div>`
+    +`<div><div class="sub">Chấm được</div><div class="v">${dmin(r.J)}</div></div></div>`
+    +`<p class="note">Buổi dài ${dmin(r.dur)}, trong đó chấm được ${dmin(r.J)} — phần còn lại không có ai trong khung hoặc chưa hiệu chuẩn.</p>`
+    +`<div class="tw" style="margin-top:12px"><table><thead><tr><th>Chỗ</th><th>Đúng</th><th>Sai</th>`
+    +`<th>Lần ghi nhận</th><th>Lỗi hay gặp nhất</th><th>Chấm được</th></tr></thead><tbody>${seats}</tbody></table></div>`
+    +`<div class="rep-sub">Lỗi thường mắc</div>`
+    +`<div class="tw"><table><thead><tr><th>Kiểu sai</th><th>Số lần</th><th>Tổng thời gian</th><th>% thời gian sai</th></tr></thead><tbody>${kinds}</tbody></table></div>`
+    +`<p class="note">Một lúc có thể dính nhiều lỗi cùng lúc nên cột cuối cộng lại có thể quá 100%. “Số lần” chỉ đếm phiên đã kéo dài quá ${th().dwell} giây, còn “tổng thời gian” tính cả những lúc sai ngắn chưa đủ ghi nhận.</p>`;
+}
+
+$('endses').onclick=()=>{
+  slots.forEach((st,i)=>closeEpisode(i));
+  if(running){
+    running=false;
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  if(logging){ logging=false; $('rec').textContent='Bắt đầu ghi log'; $('rec').classList.remove('rec'); renderRawNote(); }
+  $('start').disabled=false; $('stop').disabled=true; $('calib').disabled=true;
+  $('endses').disabled=true; $('repclr').disabled=false;
+  sessEnd=Date.now(); if(!sessStart) sessStart=sessEnd;
+  renderSlots([]);
+  renderReport();
+  msg('Đã kết thúc buổi — bảng tổng hợp nằm ngay dưới khung camera.');
+};
+
+$('repclr').onclick=()=>{
+  slots=slots.map(()=>newSlot(null));
+  events=[]; renderEvents();
+  sessStart=0; sessEnd=0; lastTick=0;
+  $('repcsv').disabled=true; $('repclr').disabled=true;
+  $('repBody').innerHTML='<p class="note">Đã xoá số liệu buổi cũ. Bật camera rồi hiệu chuẩn để bắt đầu buổi mới.</p>';
+};
+
+$('repcsv').onclick=()=>{
+  const r=sessStats(), rows=[];
+  rows.push(['BAO CAO CUOI BUOI']);
+  rows.push(['bat_dau', sessStart?new Date(sessStart).toISOString():'']);
+  rows.push(['ket_thuc', sessEnd?new Date(sessEnd).toISOString():'']);
+  rows.push(['goc_camera', mode()]);
+  rows.push(['buoi_dai_giay', ms2s(r.dur)]);
+  rows.push(['thoi_gian_cham_duoc_giay', ms2s(r.J)]);
+  rows.push(['phan_tram_ngoi_dung', r.pGood==null?'':r.pGood.toFixed(1)]);
+  rows.push(['phan_tram_ngoi_sai', r.pBad==null?'':r.pBad.toFixed(1)]);
+  rows.push([]);
+  rows.push(['THEO CHO NGOI']);
+  rows.push(['cho_ngoi','phan_tram_dung','phan_tram_sai','so_lan_ghi_nhan','loi_hay_gap_nhat','thoi_gian_cham_giay','thoi_gian_sai_giay']);
+  r.per.forEach(x=>rows.push(['Chỗ '+x.slot, x.pGood==null?'':x.pGood.toFixed(1), x.pBad==null?'':x.pBad.toFixed(1),
+    x.nEv, x.kinds.length?x.kinds[0].k:'', ms2s(x.judged), ms2s(x.bad)]));
+  rows.push([]);
+  rows.push(['LOI THUONG MAC']);
+  rows.push(['kieu_sai','so_lan','tong_thoi_gian_giay','phan_tram_thoi_gian_sai']);
+  r.kl.forEach(k=>rows.push([k.k,k.n,ms2s(k.ms),k.pcent==null?'':k.pcent.toFixed(1)]));
+  rows.push([]);
+  rows.push(['TUNG LAN GHI NHAN']);
+  rows.push(['thoi_diem','cho_ngoi','kieu','giay']);
+  events.slice().reverse().forEach(e=>rows.push([e.at.toISOString(),'Chỗ '+(e.slot+1),e.kinds.join(' | '),e.dur]));
+  download(rows,'poseai_baocao_buoi_');
+};
+
+/* ===== Log chỉ số thô ===== */
+$('rec').onclick=()=>{
+  /* Buoi quay 08/12/2026 mat gan het gia tri vi ghi log khi chua hieu chuan:
+     khong co moc thi moi cot *_lech rong, va huong mat chua duoc chot. */
+  if(!logging && !slots.some(s=>s&&s.base)){
+    msg('Chưa hiệu chuẩn nên không ghi log được. Bấm "Hiệu chuẩn 10 giây" trước — không có mốc thì mọi cột lệch sẽ rỗng và dữ liệu không dùng để dựng ngưỡng được.');
+    return;
+  }
+  logging=!logging;
+  $('rec').textContent=logging?'Dừng ghi log':'Bắt đầu ghi log';
+  $('rec').classList.toggle('rec',logging);
+  renderRawNote();
+};
+$('rawclr').onclick=()=>{ rawLog=[]; renderRawNote(); };
+$('rawcsv').onclick=()=>{
+  const head=['thoi_diem','goc_camera','cho_ngoi','nhan',
+    'vai_raw','vai_m','vai_lech','cui_raw','cui_m','cui_lech',
+    'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
+    'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
+    'hip_ok','fps','co_bao','da_hieu_chuan',
+    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai','ti_le_ngang','gat_dau_m','gat_dau_lech'];
+  download([head].concat(rawLog.map(r=>[
+    r.t,r.mode,r.slot+1,r.lab,
+    num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
+    num(r.dropRaw,3),num(r.drop,3),num(r.dropD,3),
+    num(r.leanRaw,3),num(r.lean,3),num(r.leanD,3),
+    num(r.sw,1),num(r.near,3),
+    num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
+    num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
+    r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4),num(r.turnR,2),num(r.pitch,2),num(r.pitchD,2)
+  ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,m=>m==='đ'?'d':'D').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
+};
+function download(rows,prefix){
+  const q=v=>{ const t=v==null?'':String(v); return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const blob=new Blob(["﻿"+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=prefix+new Date().toISOString().slice(0,10)+'.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function renderRawNote(){
+  $('rawcsv').disabled=$('rawclr').disabled=!rawLog.length;
+  const byLab={};
+  rawLog.forEach(r=>{ byLab[r.lab||'(không nhãn)']=(byLab[r.lab||'(không nhãn)']||0)+1 });
+  const parts=Object.keys(byLab).map(k=>k+': '+byLab[k]);
+  $('rawNote').innerHTML=rawLog.length
+    ? (logging?'<b>Đang ghi.</b> ':'')+'Đã có <b>'+rawLog.length+'</b> dòng — '+esc(parts.join(' · '))
+    : (logging?'<b>Đang ghi.</b> Chưa có dòng nào (cần có người trong khung).':'');
+  if($('rawHint')) $('rawHint').textContent=logging
+    ? ('đang ghi · '+rawLog.length+' dòng')
+    : (rawLog.length?(rawLog.length+' dòng đã ghi'):'chưa ghi dòng nào');
+}
+renderRawNote();
+
+/* ===== Vòng chạy ===== */
+function loop(){
+  if(!running) return;
+  const now=performance.now();
+  /* hạ nhịp xử lý: ngồi sai kéo dài hàng chục giây, không cần chạy nhanh;
+     chạy chậm lại để đủ sức nhận nhiều người cùng lúc */
+  if(now-lastProc>=1000/TARGET_FPS && video.readyState>=2 && video.currentTime!==lastVideoT){
+    lastVideoT=video.currentTime; lastProc=now;
+    let res=null;
+    try{ res=landmarker.detectForVideo(video,now); }
+    catch(e){ msg('Lỗi nhận diện: '+(e.message||e)); running=false; return; }
+
+    stamps.push(now);
+    while(stamps.length && stamps[0]<now-2000) stamps.shift();
+    curFps=stamps.length>1 ? (stamps.length-1)/((now-stamps[0])/1000) : 0;
+    $('fps').textContent=curFps?curFps.toFixed(1):'0';
+
+    const people=measureAll(res&&res.landmarks?res.landmarks:[]);
+    smoothAndSign(people);
+    handleCalib(people,now);
+    /* chan 1 giay: tab an hoac may treo thi khong cong nham mot cuc thoi gian */
+    const dt=lastTick?Math.min(now-lastTick,1000):0; lastTick=now;
+    judge(people,now,dt);
+    if(logging) logRaw(people);
+    draw(people);
+    renderSlots(people);
+    $('ndet').textContent=people.length;
+    $('nbad').textContent=people.filter(p=>p.inBad).length;
+  }
+  requestAnimationFrame(loop);
+}
+
+/* Đo từng người rồi xếp vào chỗ ngồi theo thứ tự trái sang phải trong khung hình.
+   Người ngồi học gần như không đổi chỗ nên cách gán này đủ ổn định; hướng sẽ làm
+   sau là sơ đồ ô ghế gán tên từng em.
+   Ở đây CHỈ lấy số liệu thô của từng khung, chưa áp hướng mặt và chưa làm mượt. */
+function measureAll(all){
+  const W=video.videoWidth||canvas.width||1, H=video.videoHeight||canvas.height||1;
+  if(canvas.width!==W){ canvas.width=W; canvas.height=H; }
+  const side=mode()==='side';
+  const cand=[];
+  for(const lm of all){
+    if(!lm) continue;
+    const g=i=>({x:lm[i].x*W, y:lm[i].y*H, v:lm[i].visibility??1, z:lm[i].z??0});
+    const ls=g(SHO_L), rs=g(SHO_R), no=g(NOSE);
+    if(no.v<MIN_VIS) continue;
+    /* Nhìn thẳng cần thấy cả hai vai. Nhìn ngang thì vai phía xa bị che, chỉ cần một vai. */
+    if(side ? Math.max(ls.v,rs.v)<MIN_VIS : (ls.v<MIN_VIS||rs.v<MIN_VIS)) continue;
+    const sw=Math.hypot(ls.x-rs.x, ls.y-rs.y);
+    const smx=(ls.x+rs.x)/2, smy=(ls.y+rs.y)/2;
+    const p={lm, sw, smx, smy, bad:[], inBad:false, slot:-1, side, vsum:ls.v+rs.v+no.v};
+
+    if(!side){
+      if(sw<20) continue;                       /* quá xa hoặc nhận nhầm */
+      let tilt=Math.abs(Math.atan2(ls.y-rs.y, ls.x-rs.x)*180/Math.PI);
+      if(tilt>90) tilt=180-tilt;                 /* 0 độ khi hai vai ngang nhau */
+      p.tiltRaw=tilt;
+      p.dropRaw=(no.y-smy)/sw;                   /* âm khi đầu cao hơn vai, tăng khi cúi */
+      p.leanRaw=(no.x-smx)/sw;
+    }else{
+      /* Nhìn ngang: tính số liệu cho CẢ HAI nửa người, chọn nửa nào ở smoothAndSign().
+         Sua 13/12/2026: ban cu chon nua nguoi MOI KHUNG theo tong visibility. Visibility
+         cua MediaPipe khong phan biet duoc bi che, nen co khung lay tai/vai PHIA XA.
+         Camera lech khoi goc ngang that 20 do thi goc dau nhay 28 do -> bao "Dau chom toi"
+         du dang ngoi dung (mo phong: 10% khung dao ben -> 10,7% khung bao do). */
+      const one=(ear,sho,hip)=>{
+        const hipOK = hip.v>=MIN_VIS && (hip.y-sho.y)>15;
+        return {ear, sho, hip, ok: ear.v>=MIN_VIS && sho.v>=MIN_VIS,
+          faceGuess: Math.sign(no.x-ear.x)||1,
+          faceConf: Math.abs(no.x-ear.x)/Math.max(1,sw),
+          /* Góc THÔ chưa áp hướng mặt: dương/âm theo trục x của ảnh */
+          rawHead: Math.atan2(ear.x-sho.x, Math.max(1,sho.y-ear.y))*180/Math.PI,
+          /* THEM 13/12/2026: goc gat dau = duong tai->mui so voi phuong ngang, duong khi
+             mui thap hon tai. Tach "cui gam" (mui chui xuong) khoi "dau chom toi" (dau dua
+             ra truoc, mat van nhin thang). CHUA cham loi, chi ghi log de dung nguong sau. */
+          rawPitch: Math.atan2(no.y-ear.y, Math.max(1,Math.abs(no.x-ear.x)))*180/Math.PI,
+          hipOKraw: hipOK,
+          rawTrunk: hipOK ? Math.atan2(sho.x-hip.x, Math.max(1,hip.y-sho.y))*180/Math.PI : null};
+      };
+      const el=g(EAR_L), er=g(EAR_R), hl=g(HIP_L), hr=g(HIP_R);
+      p.S={L:one(el,ls,hl), R:one(er,rs,hr)};
+      /* z cua MediaPipe: cang nho cang gan camera. Am = nua TRAI gan camera hon.
+         Day la dau hieu chon ben tin hon visibility. */
+      p.zLR=(el.z+ls.z+hl.z)-(er.z+rs.z+hr.z);
+      p.visLR=(el.v+ls.v+hl.v)-(er.v+rs.v+hr.v);
+      p.turnR=(Math.abs(p.zLR)/3)/Math.max(1e-3, sw/W);
+      p.facingCam=p.turnR<SIDE_MIN_R;
+    }
+    cand.push(p);
+  }
+  /* MediaPipe đôi khi trả hai bộ điểm gần trùng cho cùng một người: giữ bộ rõ hơn */
+  cand.sort((a,b)=>b.vsum-a.vsum);
+  const out=[];
+  for(const p of cand){
+    if(out.some(q=>Math.abs(q.smx-p.smx)<DUP_FRAC*W && Math.abs(q.smy-p.smy)<DUP_FRAC*H)) continue;
+    out.push(p);
+  }
+  assignSlots(out,W);
+  return out.filter(p=>p.slot>=0).sort((a,b)=>a.slot-b.slot);
+}
+
+/* Gán người vào chỗ ngồi theo VỊ TRÍ đã biết của từng chỗ.
+   Sua 13/12/2026: ban cu xep hang trai->phai MOI KHUNG. Chi can mot nguoi khac (hay mot
+   lan nhan nham) hien ben trai la nguoi dang ngoi bi day sang cho khac, va cho 1 bi cham
+   bang diem cua nguoi kia so voi MOC cua nguoi nay -> bao do oan (mo phong: 5% khung co
+   nguoi la -> 10,3% khung bao do). Moi cho nho tam cx; nguoi moi chi lap cho CHUA co ai. */
+function assignSlots(people,W){
+  const now=performance.now();
+  /* chỗ chưa hiệu chuẩn mà vắng lâu thì nhả ra cho người khác; chỗ đã hiệu chuẩn giữ nguyên */
+  slots.forEach(s=>{ if(s.cx!=null && !s.base && now-s.seenAt>SLOT_FREE_MS) s.cx=null; });
+  const pairs=[];
+  people.forEach((p,pi)=>slots.forEach((s,si)=>{
+    if(s.cx==null) return;
+    const d=Math.abs(p.smx/W-s.cx);
+    if(d<MATCH_FRAC) pairs.push([d,pi,si]);
+  }));
+  pairs.sort((a,b)=>a[0]-b[0]);
+  const used=new Set();
+  for(const [,pi,si] of pairs){
+    if(people[pi].slot>=0||used.has(si)) continue;
+    people[pi].slot=si; used.add(si);
+  }
+  const free=slots.map((s,i)=>i).filter(i=>slots[i].cx==null&&!used.has(i));
+  people.filter(p=>p.slot<0).sort((a,b)=>a.smx-b.smx).forEach(p=>{
+    const i=free.shift(); if(i!=null) p.slot=i;
+  });
+  for(const p of people){
+    if(p.slot<0) continue;
+    const s=slots[p.slot];
+    s.cx = s.cx==null ? p.smx/W : s.cx*0.8+(p.smx/W)*0.2;
+    s.seenAt=now;
+  }
+}
+
+/* Làm mượt bằng trung vị SMOOTH_N khung, và áp hướng mặt đã CHỐT lúc hiệu chuẩn.
+   Đây là chỗ sửa bug 08/12: trước đây hướng mặt tính lại từng khung nên có lúc
+   đảo dấu, làm người ngồi thẳng bị tính thành lệch rất lớn. */
+function smoothAndSign(people){
+  for(const p of people){
+    const st=slots[p.slot]; if(!st) continue;
+    st.hist=st.hist||[];
+    if(p.side){
+      /* Chọn nửa người gần camera: đã hiệu chuẩn thì dùng bên đã CHỐT; chưa thì chỉ
+         đổi bên khi cả cửa sổ SMOOTH_N khung cùng chỉ sang bên kia. */
+      let sd=(st.base&&st.base.side)||null;
+      if(!sd){
+        const key=(p.zLR&&!isNaN(p.zLR))?p.zLR:-p.visLR;
+        const want=key<=0?'L':'R';
+        st.sideWin=(st.sideWin||[]).concat(want).slice(-SMOOTH_N);
+        if(!st.sideRun) st.sideRun=want;
+        else if(want!==st.sideRun && st.sideWin.length===SMOOTH_N && st.sideWin.every(x=>x===want)){
+          st.sideRun=want; st.hist=[];
+        }
+        sd=st.sideRun;
+      }
+      const S=p.S[sd];
+      p.sideUsed=sd;
+      p.ear=S.ear; p.sho=S.sho; p.hip=S.hip;
+      p.faceGuess=S.faceGuess; p.faceConf=S.faceConf;
+      p.rawHead=S.ok?S.rawHead:null;
+      p.rawTrunk=S.ok?S.rawTrunk:null;
+      p.rawPitch=S.ok?S.rawPitch:null;
+      p.hipOKraw=S.ok&&S.hipOKraw;
+      if(p.facingCam){ p.trunk=p.head=p.trunkRaw=p.headRaw=null; p.hipOK=false; continue; }
+    }
+    st.hist.push({
+      tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw, smx:p.smx,
+      rawHead:p.rawHead, rawTrunk:p.rawTrunk, rawPitch:p.rawPitch, hipOK:p.hipOKraw,
+      fg:p.faceGuess, fc:p.faceConf
+    });
+    if(st.hist.length>SMOOTH_N) st.hist.shift();
+    const H=st.hist;
+
+    if(p.side){
+      /* hướng mặt: ưu tiên bản đã chốt; chưa có thì lấy trung vị các khung gần đây */
+      let fs=(st.base&&st.base.sign)||null;
+      if(!fs){
+        /* Chua hieu chuan: giu dau cu, chi doi khi CA cua so dong thuan va du ro.
+           Ban 08/12 lay trung vi nen van con 24/1290 khung bi dao dau. */
+        const good=H.filter(r=>r.fc>=0.15).map(r=>r.fg);
+        const sum=good.reduce((a,b)=>a+b,0);
+        if(good.length>=Math.ceil(H.length*0.6) && Math.abs(sum)===good.length) st.signRun=good[0];
+        if(!st.signRun){ const m=med(H.map(r=>r.fg)); st.signRun=(m==null||m>=0)?1:-1; }
+        fs=st.signRun;
+      }
+      p.faceSign=fs;
+      const rt=med(H.map(r=>r.rawTrunk)), rh=med(H.map(r=>r.rawHead));
+      p.trunk = rt==null?null:fs*rt;
+      p.head  = rh==null?null:fs*rh;
+      p.pitch = med(H.map(r=>r.rawPitch));
+      p.trunkRaw = (p.rawTrunk==null)?null:fs*p.rawTrunk;
+      p.headRaw  = (p.rawHead==null)?null:fs*p.rawHead;
+      /* hông phải thấy được ở ít nhất nửa số khung gần đây, đỡ bật/tắt liên tục */
+      p.hipOK = H.filter(r=>r.hipOK).length*2 >= H.length;
+    }else{
+      p.tilt=med(H.map(r=>r.tilt));
+      p.drop=med(H.map(r=>r.drop));
+      p.lean=med(H.map(r=>r.lean));
+      p.swS =med(H.map(r=>r.sw));
+      p.smxS=med(H.map(r=>r.smx));
+      /* Chi so THEM 10/12/2026: diem giua hai vai dich ngang so voi luc hieu chuan,
+         chia be rong vai HIEN TAI (cung khung, cung phoi canh). Bat truong hop
+         "nghieng ca nguoi" ma chi so nghieng (mui so voi vai) khong thay, vi luc do
+         mui va vai dich cung nhau. CHUA co du lieu co nhan de dung nguong. */
+      const bs0=st.base;
+      p.shiftD=(bs0&&bs0.smx!=null&&p.smxS!=null&&p.swS)?(p.smxS-bs0.smx)/p.swS:null;
+    }
+  }
+}
+
+function handleCalib(people,now){
+  if(!calibUntil) return;
+  if(now<calibUntil){
+    for(const p of people){ (calibBuf[p.slot]=calibBuf[p.slot]||[]).push(p); }
+    $('calibNote').textContent='Đang hiệu chuẩn… '+Math.ceil((calibUntil-now)/1000)+'s';
+    return;
+  }
+  let n=0; const turned=[], noHip=[];
+  calibBuf.forEach((buf,i)=>{
+    if(!buf||buf.length<5||!slots[i]) return;
+    if(mode()==='side'){
+      /* bo khung dang quay mat vao camera (vd quay sang bam nut) */
+      buf=buf.filter(p=>!p.facingCam);
+      if(buf.length<5){ turned.push(i+1); return; }
+      /* CHỐT nửa người (trái/phải) và hướng mặt ở đây, dùng cho cả phiên */
+      const zk=med(buf.map(p=>(p.zLR&&!isNaN(p.zLR))?p.zLR:-p.visLR));
+      const sd=(zk==null||zk<=0)?'L':'R';
+      const S=buf.map(p=>p.S[sd]).filter(s=>s.ok);
+      if(S.length<5) return;
+      const good=S.filter(s=>s.faceConf>=0.08).map(s=>s.faceGuess);
+      const m=med(good.length?good:S.map(s=>s.faceGuess));
+      const sign=(m==null||m>=0)?1:-1;
+      const rh=med(S.map(s=>s.rawHead)), rt=med(S.map(s=>s.rawTrunk)), rp=med(S.map(s=>s.rawPitch));
+      slots[i].base={sign, side:sd, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt, pitch:rp};
+      slots[i].sideRun=sd; slots[i].sideWin=[];
+      if(slots[i].base.trunk==null) noHip.push(i+1);
+    }else{
+      slots[i].base={
+        sign:1,
+        tilt:med(buf.map(p=>p.tiltRaw)), drop:med(buf.map(p=>p.dropRaw)),
+        lean:med(buf.map(p=>p.leanRaw)), sw:med(buf.map(p=>p.sw)),
+        smx:med(buf.map(p=>p.smx))
+      };
+    }
+    slots[i].hist=[];
+    n++;
+  });
+  calibUntil=0; calibBuf=[];
+  let note=n?('Đã hiệu chuẩn '+n+' chỗ.'):'Không đủ dữ liệu, thử lại.';
+  if(turned.length) note+=' Chỗ '+turned.join(', ')+' đang quay mặt về camera, chưa hiệu chuẩn được: ngồi quay NGANG với camera, nhìn thẳng phía trước, rồi bấm lại.';
+  if(noHip.length) note+=' Chỗ '+noHip.join(', ')+' không thấy hông: chỉ số thân (gù/đổ người) TẮT cả buổi. Lùi hoặc hạ camera cho thấy hông rồi hiệu chuẩn lại.';
+  $('calibNote').textContent=note;
+}
+
+/* So với mốc riêng của từng người, vì mỗi em một dáng và mỗi chỗ ngồi một
+   khoảng cách tới camera. Một ngưỡng chung cho tất cả sẽ báo nhầm rất nhiều.
+   Có trễ nhả (hysteresis): đã bị gắn lỗi thì phải tụt xuống EXIT_RATIO lần
+   ngưỡng mới coi là hết, nên giá trị dao động quanh ngưỡng không gây nhảy. */
+function judge(people,now,dt){
+  const T=th(), side=mode()==='side';
+  const seen=new Set();
+  for(const p of people){
+    seen.add(p.slot);
+    const st=slots[p.slot]; if(!st) continue;
+    st.last=now;
+    if(dt>0) st.msSeen+=dt;
+    if(!st.base){ p.bad=[]; p.inBad=false; continue; }
+    if(p.side && p.facingCam){ p.bad=[]; p.inBad=false; p.turned=true; continue; }
+    if(dt>0) st.msJudged+=dt;
+    const b=st.base, bad=[];
+    /* Tre nha loi phai tinh quanh MOC cua chi so, khong phai nhan thang vao nguong.
+       "Chom toi gan" la TI LE, moc 1,0 — nhan 0,7 vao 1,18 ra 0,826, thap hon ca
+       luc ngoi thang (thap nhat 0,869), nen da bat loi la khong bao gio nha ra:
+       phien loi khong dong, kinds khong xoa, do vinh vien. Log 09/12/2026 cho thay
+       41,2% khung luc ngoi thang bi bao oan; sua xong con 4,9%. */
+    const over=(val,thr,kind,zero)=>{
+      if(val==null||isNaN(val)) return false;
+      const z=zero||0;
+      const lim=st.kinds.includes(kind)?z+(thr-z)*EXIT_RATIO:thr;
+      return val>lim;
+    };
+    if(side){
+      if(b.trunk!=null && p.trunk!=null && over(p.trunk-b.trunk,T.trunk,KIND_TRUNK)) bad.push(KIND_TRUNK);
+      if(b.head!=null && p.head!=null){
+        /* tre nha tinh chung cho ca hai ten, de doi ten giua phien khong lam mat tre nha */
+        const hd=p.head-b.head;
+        const on=st.kinds.includes(KIND_HEAD)||st.kinds.includes(KIND_NOD);
+        if(hd > (on ? T.head*EXIT_RATIO : T.head)){
+          const pd=(b.pitch!=null&&p.pitch!=null)?p.pitch-b.pitch:null;
+          bad.push(pd!=null && pd>=NOD_RATIO*hd ? KIND_NOD : KIND_HEAD);
+        }
+      }
+    }else{
+      if(over(p.tilt-b.tilt,T.tilt,'Vai lệch')) bad.push('Vai lệch');
+      if(over(p.drop-b.drop,T.drop,'Cúi gằm')) bad.push('Cúi gằm');
+      if(over(Math.abs(p.lean-b.lean),T.lean,'Nghiêng người')) bad.push('Nghiêng người');
+      if(b.sw && over(p.swS/b.sw,T.near,'Chồm tới gần',1)) bad.push('Chồm tới gần');
+      /* Nguong mac dinh 0 = CHUA cham, chi ghi log. Dien so sau khi quet ROC tren
+         buoi quay co cot dich_lech, de khong lap lai loi dung nguong phong doan. */
+      if(T.shift>0 && p.shiftD!=null && over(Math.abs(p.shiftD),T.shift,'Cả người lệch')) bad.push('Cả người lệch');
+    }
+    p.bad=bad;
+
+    if(bad.length){
+      st.lastBadAt=now;
+      if(st.badSince==null){ st.badSince=now; st.kinds=bad.slice(); }
+      else bad.forEach(k=>{ if(!st.kinds.includes(k)) st.kinds.push(k) });
+      if(now-st.badSince>=MAX_EPISODE_S*1000){
+        closeEpisode(p.slot);
+        st.badSince=now; st.lastBadAt=now; st.kinds=bad.slice();
+      }
+    }else if(st.badSince!=null && now-(st.lastBadAt||st.badSince)>=GRACE_MS){
+      /* chỉ đóng phiên khi đã ngồi đúng liên tục đủ lâu — một khung tốt lẻ
+         không còn xoá phiên đang đếm */
+      closeEpisode(p.slot);
+    }
+    /* trạng thái hiển thị theo PHIÊN, không theo từng khung: hết nhảy xanh/đỏ */
+    p.inBad = st.badSince!=null && (bad.length>0 || now-(st.lastBadAt||st.badSince)<SHOW_GRACE_MS);
+    if(p.inBad && !p.bad.length) p.bad=st.kinds.slice(0,1);
+    if(dt>0 && st.base && p.inBad){
+      st.msBad+=dt;
+      (p.bad.length?p.bad:st.kinds).forEach(k=>{ st.msKind[k]=(st.msKind[k]||0)+dt; });
+    }
+  }
+  slots.forEach((st,i)=>{
+    if(seen.has(i)) return;
+    if(st.badSince!=null && performance.now()-(st.lastBadAt||st.badSince)>=GRACE_MS) closeEpisode(i);
+  });
+}
+
+function closeEpisode(i){
+  const st=slots[i]; if(!st||st.badSince==null) return;
+  const dur=((st.lastBadAt||st.badSince)-st.badSince)/1000;
+  if(dur>=th().dwell){
+    events.unshift({at:new Date(), mode:mode(), slot:i, kinds:st.kinds.slice(), dur:Math.round(dur)});
+    st.kinds.forEach(k=>{ st.nKind[k]=(st.nKind[k]||0)+1; });
+    if(events.length>500) events.pop();
+    renderEvents();
+  }
+  st.badSince=null; st.lastBadAt=0; st.kinds=[];
+}
+
+/* ===== Log chỉ số thô kèm nhãn ===== */
+function logRaw(people){
+  if(rawLog.length>=RAW_MAX) return;
+  const lab=$('lab').value.trim();
+  const who=$('who').value.trim();
+  const t=new Date().toISOString();
+  for(const p of people){
+    const st=slots[p.slot], b=st&&st.base;
+    rawLog.push({
+      t, mode:mode(), slot:p.slot, lab, who, fps:curFps, flag:p.inBad, cal:!!b,
+      tiltRaw:p.tiltRaw, tilt:p.tilt, tiltD:(b&&b.tilt!=null&&p.tilt!=null)?p.tilt-b.tilt:null,
+      dropRaw:p.dropRaw, drop:p.drop, dropD:(b&&b.drop!=null&&p.drop!=null)?p.drop-b.drop:null,
+      leanRaw:p.leanRaw, lean:p.lean, leanD:(b&&b.lean!=null&&p.lean!=null)?p.lean-b.lean:null,
+      sw:p.sw, near:(b&&b.sw)?p.swS/b.sw:null,
+      smx:p.smx, smxS:p.smxS, shiftD:p.shiftD,
+      trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
+      headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
+      dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
+      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR, turnR:p.turnR, pitch:p.pitch, pitchD:(b&&b.pitch!=null&&p.pitch!=null)?p.pitch-b.pitch:null
+    });
+  }
+  if(rawLog.length%30<people.length) renderRawNote();
+}
+
+/* ===== Vẽ ===== */
+function draw(people){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const side=mode()==='side';
+  for(const p of people){
+    const st=slots[p.slot];
+    const col=!st||!st.base ? '#F2B544' : (p.inBad ? '#eb3a3a' : '#47ce42');
+    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=Math.max(2,canvas.width/420);
+
+    if(side){
+      /* chuỗi tai → vai → hông, kèm đường thẳng đứng từ vai để thấy rõ độ lệch.
+         Thêm điểm cổ SUY RA (giữa tai và vai) cho thấy rõ đoạn đầu–cổ–vai;
+         đây KHÔNG phải điểm khớp do mô hình đo, BlazePose không có cổ. */
+      const neck={x:(p.ear.x+p.sho.x)/2, y:(p.ear.y+p.sho.y)/2};
+      const chain=[p.ear,neck,p.sho].concat(p.hipOK?[p.hip]:[]);
+      ctx.beginPath(); ctx.moveTo(chain[0].x,chain[0].y);
+      for(let i=1;i<chain.length;i++) ctx.lineTo(chain[i].x,chain[i].y);
+      ctx.stroke();
+      ctx.save(); ctx.setLineDash([5,5]); ctx.globalAlpha=.55;
+      ctx.beginPath(); ctx.moveTo(p.sho.x,p.sho.y-p.sw*1.4); ctx.lineTo(p.sho.x,p.sho.y+p.sw*1.4); ctx.stroke();
+      ctx.restore();
+      for(const q of chain){ ctx.beginPath(); ctx.arc(q.x,q.y,ctx.lineWidth*1.8,0,6.284); ctx.fill(); }
+    }else{
+      for(const [a,b] of BONES_FRONT){
+        const pa=p.lm[a], pb=p.lm[b];
+        if((pa.visibility??1)<MIN_VIS||(pb.visibility??1)<MIN_VIS) continue;
+        ctx.beginPath();
+        ctx.moveTo(pa.x*canvas.width,pa.y*canvas.height);
+        ctx.lineTo(pb.x*canvas.width,pb.y*canvas.height);
+        ctx.stroke();
+      }
+      for(const i of [NOSE,EAR_L,EAR_R,SHO_L,SHO_R]){
+        const q=p.lm[i]; if((q.visibility??1)<MIN_VIS) continue;
+        ctx.beginPath(); ctx.arc(q.x*canvas.width,q.y*canvas.height,ctx.lineWidth*1.7,0,6.284); ctx.fill();
+      }
+    }
+
+    /* nhãn chỗ ngồi: vẽ ngược lại nếu đang lật gương để chữ không bị soi gương */
+    const tr=s=>window.PoseLang?PoseLang.t(s):s;
+    const lab=tr('Chỗ '+(p.slot+1))+(p.bad.length?' · '+tr(p.bad[0]):'');
+    const ty=Math.max(18,p.smy-p.sw*0.9);
+    ctx.save();
+    if($('mir').checked){ ctx.translate(canvas.width,0); ctx.scale(-1,1); }
+    const dx=$('mir').checked?canvas.width-p.smx:p.smx;
+    ctx.font='600 '+Math.max(13,canvas.width/46)+'px sans-serif';
+    ctx.textAlign='center'; ctx.lineWidth=4; ctx.strokeStyle='#000a';
+    ctx.strokeText(lab,dx,ty); ctx.fillStyle=col; ctx.fillText(lab,dx,ty);
+    ctx.restore();
+  }
+}
+
+/* ===== Bảng bên phải ===== */
+const sgn=v=>(v>=0?'+':'');
+
+/* Thuoc do lech. Vach moc (0 hoac 1,0) nam o 1/3 track, vach nguong o 2/3,
+   phan con lai la vung vuot nguong. Nhin la biet dang cach nguong bao xa,
+   thay vi phai doc con so roi tu so trong dau. */
+function gauge(label,value,zero,thr,unit,dec){
+  const t=thr-zero;
+  if(value==null||isNaN(value)||!(t>0)){
+    return `<div class="gauge dim"><span class="gl">${esc(label)}</span>`
+      + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i></span>`
+      + `<span class="gv">—</span></div>`;
+  }
+  const rel=value-zero;
+  const pos=Math.max(0,Math.min(100,(rel+t)/(3*t)*100));
+  const z=100/3, lo=Math.min(z,pos), hi=Math.max(z,pos);
+  const over=rel>t;
+  const txt=(unit==='x')
+    ? '×'+value.toFixed(dec)
+    : sgn(rel)+rel.toFixed(dec)+unit;
+  return `<div class="gauge"><span class="gl">${esc(label)}</span>`
+    + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i>`
+    + `<i class="fill ${over?'over':'under'}" style="left:${lo.toFixed(2)}%;width:${(hi-lo).toFixed(2)}%"></i></span>`
+    + `<span class="gv" style="${over?'color:var(--bad)':''}">${txt}</span></div>`;
+}
+
+/* Chi so dang thu nghiem, chua co nguong: hien so tran de quan sat luc quay */
+function dimVal(label,value,dec){
+  return `<div class="gauge dim"><span class="gl">${esc(label)}</span>`
+    + `<span class="gv" style="grid-column:2/4;text-align:left">`
+    + `${value==null?'—':value.toFixed(dec)+' (chưa chấm)'}</span></div>`;
+}
+
+function gaugesHTML(p,base){
+  const T=th();
+  if(p.side){
+    const hipLost = !p.hipOK;
+    let out=gauge('thân', (base&&base.trunk!=null&&p.trunk!=null)?p.trunk-base.trunk:null, 0, T.trunk, '°', 1);
+    if(hipLost){
+      out=`<div class="gauge dim"><span class="gl">thân</span>`
+        + `<span class="track"><i class="trip"></i><i class="zero"></i><i class="mark"></i></span>`
+        + `<span class="gv" style="font-size:11px">không thấy hông</span></div>`;
+    }
+    out+=gauge('đầu', (base&&base.head!=null&&p.head!=null)?p.head-base.head:null, 0, T.head, '°', 1);
+    out+=dimVal('gật', (base&&base.pitch!=null&&p.pitch!=null)?p.pitch-base.pitch:null, 1);
+    return out;
+  }
+  return gauge('vai', (base&&base.tilt!=null&&p.tilt!=null)?p.tilt-base.tilt:null, 0, T.tilt, '°', 1)
+       + gauge('cúi', (base&&base.drop!=null&&p.drop!=null)?p.drop-base.drop:null, 0, T.drop, '', 2)
+       + gauge('nghiêng', (base&&base.lean!=null&&p.lean!=null)?Math.abs(p.lean-base.lean):null, 0, T.lean, '', 2)
+       + gauge('gần', (base&&base.sw&&p.swS!=null)?p.swS/base.sw:null, 1, T.near, 'x', 2)
+       + (T.shift>0
+            ? gauge('dịch', p.shiftD==null?null:Math.abs(p.shiftD), 0, T.shift, '', 2)
+            : dimVal('dịch', p.shiftD==null?null:Math.abs(p.shiftD), 2));
+}
+
+/* Khi chua hieu chuan thi do lech khong co nghia gi, nen chi hien so tho */
+function rawHTML(p){
+  const f=(l,v,d,u)=>`<div class="gauge dim"><span class="gl">${l}</span>`
+    + `<span class="gv" style="grid-column:2/4;text-align:left">${v==null?'—':num(v,d)+(u||'')}</span></div>`;
+  return p.side
+    ? f('thân',p.trunk,1,'\u00b0')+f('đầu',p.head,1,'\u00b0')
+    : f('vai',p.tilt,1,'\u00b0')+f('cúi',p.drop,2,'')+f('nghiêng',p.lean,2,'');
+}
+
+function renderSlots(people){
+  if($('veil')) $('veil').classList.toggle('hid',!!running);
+  const anyCal=slots.some(s=>s&&s.base);
+  if($('calBar')) $('calBar').classList.toggle('hid',!running||anyCal&&!calibUntil);
+
+  const byslot={}; people.forEach(p=>byslot[p.slot]=p);
+  const T=th(), now=performance.now();
+  /* viền khung camera theo tình trạng cả lớp (chỉ để hiển thị, không ảnh hưởng chấm) */
+  if($('viewer')) $('viewer').dataset.state=!running?'off'
+    : people.some(p=>p.inBad)?'bad'
+    : people.some(p=>slots[p.slot]&&slots[p.slot].base&&!p.turned)?'ok':'idle';
+  $('slots').innerHTML=slots.length?slots.map((st,i)=>{
+    const p=byslot[i];
+    if(!p) return `<div class="seat empty"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Không có ai</span></div></div>`;
+    if(!st.base) return `<div class="seat uncal"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Chưa hiệu chuẩn</span></div>${rawHTML(p)}</div>`;
+    if(p.turned) return `<div class="seat uncal"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Đang quay mặt về camera — tạm không chấm</span></div></div>`;
+    const bad=p.inBad;
+    let dwell='';
+    if(bad && st.badSince!=null){
+      const el=((st.lastBadAt||now)-st.badSince)/1000;
+      const pct=Math.max(0,Math.min(100,el/Math.max(1,T.dwell)*100));
+      dwell=`<div class="dwell"><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span>`
+        + `<span class="t">${el.toFixed(0)} / ${T.dwell}s</span></div>`;
+    }
+    return `<div class="seat ${bad?'warn':'ok'}"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">${bad?esc(p.bad.join(', ')):'Ngồi đúng'}</span></div>`
+      + gaugesHTML(p,st.base)+dwell+`</div>`;
+  }).join(''):'<p class="sub">Chưa bật camera.</p>';
+}
+function renderEvents(){
+  $('nev').textContent=events.length;
+  $('csv').disabled=$('clr').disabled=!events.length;
+  $('evb').innerHTML=events.length
+    ? events.map(e=>`<tr><td class="mono">${hhmmss(e.at)}</td><td>Chỗ ${e.slot+1}</td><td>${esc(e.kinds.join(', '))}</td><td class="mono">${e.dur}</td></tr>`).join('')
+    : `<tr><td colspan="4" class="sub" style="color:var(--muted)">Chưa có lần nào.</td></tr>`;
+}
+renderEvents();
+</script>
+</body>
+</html>

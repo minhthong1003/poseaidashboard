@@ -1,0 +1,2540 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoseAI Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="img/favicon-light.svg" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#080b13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="lang.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+/* Bố cục: menu trái + vùng nội dung; tông navy/teal lấy từ style.css của kiosk */
+/* Font self-host giống kiosk/Pi: chép nguyên thư mục static/font/ của Pi vào repo (thư mục font/),
+   giữ y nguyên tên file. Thiếu file thì tự rơi về Be Vietnam Pro + Outfit nên không vỡ dấu. */
+@font-face{
+  font-family:'Unbounded';
+  src:url('font/Unbounded-Medium.ttf?v=2') format('truetype');
+  font-weight:700;font-style:normal;font-display:swap}
+@font-face{
+  font-family:'SFUHelveticaLight';
+  src:url('font/%239Slide03%20SFUHelveticaLight.ttf') format('truetype');
+  font-weight:300;font-style:normal;font-display:swap}
+@font-face{
+  font-family:'CousineBold';
+  src:url('font/%239Slide03%20Cousine%20Bold.ttf') format('truetype');
+  font-weight:700;font-style:normal;font-display:swap}
+:root{
+  --bg:#080b13; --bg2:#0B1220; --surface:#0e2a4a; --surface2:#133758;
+  --accent:#1BB4B4; --text:#F2FAFA; --muted:#7C93A6; --border:#1C3D5E;
+  --good:#47ce42; --mid:#F2B544; --bad:#eb3a3a;
+  --c-squat:#1BB4B4; --c-plank:#5B9BFF; --c-pushup:#F2B544;
+  --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;
+  --body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
+  --mono:'CousineBold',ui-monospace,'SF Mono',Menlo,monospace;
+  /* lớp phủ/gradient dùng chung cho card, pill nav, dropdown — tách biến để đổi theo theme.
+     Đặc hơn bản cũ (88/44) để bỏ backdrop-filter trên .card mà không bị lộ ảnh nền rối mắt. */
+  --grad1:#0e2a4aeb; --grad2:#0e2a4acc;
+  --ov-04:#ffffff0a; --ov-06:#ffffff0f; --ov-08:#ffffff14; --ov-12:#ffffff1f; --ov-18:#ffffff26;
+  --glow-weak:#1BB4B422; --glow-mid:#1BB4B444;
+  --shadow:0 16px 40px -12px #00000080;
+  color-scheme:dark;
+}
+/* Theme sáng — ép buộc qua nút chọn trong dropdown tài khoản */
+:root[data-theme="light"]{
+  --bg:#eef3f8; --bg2:#f6f9fc; --surface:#ffffff; --surface2:#eef3f8;
+  --accent:#0d9488; --text:#0f1c2a; --muted:#5b6b7a; --border:#d7e1ea;
+  --good:#188a3e; --mid:#a8710a; --bad:#c62f2f;
+  --c-squat:#0d9488; --c-plank:#2563eb; --c-pushup:#a8710a;
+  --grad1:#ffffffee; --grad2:#ffffffcc;
+  --ov-04:#0f1c2a06; --ov-06:#0f1c2a0a; --ov-08:#0f1c2a10; --ov-12:#0f1c2a18; --ov-18:#0f1c2a22;
+  --glow-weak:#0d948822; --glow-mid:#0d948844;
+  --shadow:0 16px 40px -14px #0f1c2a33;
+  color-scheme:light;
+}
+/* Theme "hệ thống" — theo prefers-color-scheme của trình duyệt/OS */
+@media (prefers-color-scheme:light){
+  :root[data-theme="system"]{
+    --bg:#eef3f8; --bg2:#f6f9fc; --surface:#ffffff; --surface2:#eef3f8;
+    --accent:#0d9488; --text:#0f1c2a; --muted:#5b6b7a; --border:#d7e1ea;
+    --good:#188a3e; --mid:#a8710a; --bad:#c62f2f;
+    --c-squat:#0d9488; --c-plank:#2563eb; --c-pushup:#a8710a;
+    --grad1:#ffffffee; --grad2:#ffffffcc;
+    --ov-04:#0f1c2a06; --ov-06:#0f1c2a0a; --ov-08:#0f1c2a10; --ov-12:#0f1c2a18; --ov-18:#0f1c2a22;
+    --glow-weak:#0d948822; --glow-mid:#0d948844;
+    --shadow:0 16px 40px -14px #0f1c2a33;
+    color-scheme:light;
+  }
+}
+html{transition:background-color .2s ease}
+body,.card,.login-card{transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+/* Nền lấy từ app kiosk/Pi: ảnh hoạ tiết hình học mờ phủ gradient tối để chữ vẫn đọc rõ.
+   Theme sáng không hợp ảnh nền tối nên giữ gradient phẳng như cũ (override bên dưới).
+   Dùng pseudo-element position:fixed thay vì background-attachment:fixed trên body: cách cũ
+   khiến nhiều trình duyệt di động (đặc biệt WebKit/Safari) vẽ lại toàn bộ nền mỗi khi DOM
+   thay đổi (vd. chuyển tab) vì không được đẩy lên lớp compositor riêng như position:fixed —
+   đây là nguyên nhân chính khiến chuyển tab bị giật/chậm trên điện thoại. */
+body{color:var(--text);font:400 15px/1.5 var(--body);background:var(--bg);position:relative}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;
+  background:
+    linear-gradient(180deg,rgba(5,7,12,.3),rgba(5,7,12,.72)),
+    radial-gradient(1200px 600px at 80% -10%,var(--glow-weak),transparent 60%),
+    url('img/bg.webp') center/cover no-repeat;
+}
+:root[data-theme="light"] body::before{display:none}
+:root[data-theme="light"] body{background:radial-gradient(1200px 600px at 80% -10%,var(--glow-weak),transparent 60%),var(--bg)}
+@media (prefers-color-scheme:light){
+  :root[data-theme="system"] body::before{display:none}
+  :root[data-theme="system"] body{background:radial-gradient(1200px 600px at 80% -10%,var(--glow-weak),transparent 60%),var(--bg)}
+}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:flex;flex-direction:column;min-height:100%}
+
+/* ===== Topbar dạng pill (lấy ý từ navbar ASM Learning Platform) ===== */
+/* Viền dưới dạng gradient mờ dần 2 đầu, đậm accent ở giữa — hiệu ứng mượn từ .app-header của app Pi */
+#topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid transparent;background-image:linear-gradient(color-mix(in srgb,var(--bg2) 88%,transparent),color-mix(in srgb,var(--bg2) 88%,transparent)),linear-gradient(90deg,transparent,var(--accent),transparent);background-origin:border-box;background-clip:padding-box,border-box;backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:8px;font:700 20px var(--display);flex:none;background:none;border:0;padding:0;text-align:left}
+/* Logo trong topbar bấm được → về Tổng quan; không đổi màu khi hover, chỉ phản hồi khi nhấn */
+.brand[data-view]{cursor:pointer;transition:transform .1s}
+.brand[data-view]:active{transform:scale(.97)}
+.brand svg{flex:none}
+.brand-mark{height:22px;width:auto;flex:none;display:block}
+.brand-word{height:22px;width:auto;flex:none;display:block}
+/* Logo tối (mặc định) dùng cho nền tối; logo sáng (file riêng, có gradient navy) dùng cho theme sáng */
+.brand-mark-light,.brand-word-light{display:none}
+:root[data-theme="light"] .brand-mark-dark,:root[data-theme="light"] .brand-word-dark{display:none}
+:root[data-theme="light"] .brand-mark-light,:root[data-theme="light"] .brand-word-light{display:block}
+@media (prefers-color-scheme:light){
+  :root[data-theme="system"] .brand-mark-dark,:root[data-theme="system"] .brand-word-dark{display:none}
+  :root[data-theme="system"] .brand-mark-light,:root[data-theme="system"] .brand-word-light{display:block}
+}
+.pill-wrap{display:flex;justify-content:center;min-width:0}
+.top-pill-wrap{flex:1}
+.bottom-pill-wrap{display:none}
+.nav-pill{display:flex;align-items:center;gap:2px;background:var(--bg2);border:1px solid var(--border);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.pill-btn{--pc:var(--accent);position:relative;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8px 16px;border-radius:999px;color:var(--muted);font:600 13px var(--display);letter-spacing:.02em;white-space:nowrap;transition:background-color .15s,color .15s,transform .1s}
+.pill-btn:active{transform:scale(.93)}
+.pill-btn svg{flex:none;width:17px;height:17px;fill:currentColor}
+.pill-btn:hover{color:var(--text);background:var(--ov-06)}
+.pill-btn[aria-current="page"]{color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 40%,transparent)}
+.top-right{display:flex;align-items:center;gap:14px;flex:none}
+.live{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.live .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.live.on .dot{background:var(--good);box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 40%,transparent);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 35%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+/* Avatar + dropdown tài khoản */
+.acct-wrap{position:relative}
+#avatarBtn{position:relative;width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#000));border:0;display:grid;place-items:center;color:#F2FAFA;font:700 14px var(--display);transition:transform .1s,filter .15s}
+#avatarBtn:hover{filter:brightness(1.12)}
+#avatarBtn:active{transform:scale(.92)}
+/* Vòng sáng xoay quanh avatar — hiệu ứng mượn từ .profile-avatar::before của app Pi */
+#avatarBtn::before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 0deg,var(--border),transparent 50%,var(--border) 80%);z-index:-1;animation:spinRing 5s linear infinite}
+@keyframes spinRing{to{transform:rotate(360deg)}}
+#acctDropdown{position:absolute;right:0;top:calc(100% + 10px);width:240px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:8px;box-shadow:var(--shadow);display:none;flex-direction:column;gap:2px;z-index:50}
+#acctDropdown.open{display:flex}
+.acct-user{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.acct-user .nm{font:600 13px var(--display)}
+.acct-user .em{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.dd-item{background:none;border:0;text-align:left;padding:9px 12px;border-radius:9px;color:var(--text);font-size:13px;display:flex;align-items:center;gap:9px;transition:background-color .15s,transform .1s}
+.dd-item:hover{background:var(--ov-06)}
+.dd-item:active{transform:scale(.97)}
+.theme-switch{display:flex;gap:4px;background:var(--ov-06);border-radius:10px;padding:3px;margin:6px 2px 2px}
+.theme-opt{flex:1;display:flex;align-items:center;justify-content:center;padding:7px 0;border-radius:7px;color:var(--muted);background:none;border:0;transition:background-color .15s,color .15s,transform .1s}
+.theme-opt svg{width:15px;height:15px}
+.theme-opt:hover{color:var(--text);background:var(--ov-08)}
+.theme-opt:active{transform:scale(.88)}
+.theme-opt[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
+.theme-opt[aria-pressed="true"]:hover{background:var(--surface)}
+main{padding:28px 32px 48px;min-width:0;max-width:1280px;width:100%;margin:0 auto}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px}
+.top h1{font-size:28px}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 0}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.searchbox{position:relative;flex:1;min-width:180px;max-width:280px}
+.searchbox svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted);pointer-events:none}
+.searchbox input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:7px 10px 7px 32px;font-size:13px;color:var(--text);transition:border-color .15s,box-shadow .15s}
+.searchbox input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.daterange{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:3px 8px}
+.daterange input{background:none;border:0;color:var(--text);font-size:13px;padding:4px 2px;color-scheme:inherit}
+.daterange input:focus{outline:none}
+.daterange span{color:var(--muted);font-size:12px}
+/* Tiêu đề cột bấm được để sắp xếp bảng */
+th.sortable{cursor:pointer;user-select:none;transition:color .15s}
+th.sortable:hover{color:var(--text)}
+th.sortable .arrow{display:inline-block;margin-left:4px;opacity:.6;font-size:10px}
+th.sortable[data-active="true"]{color:var(--accent)}
+th.sortable[data-active="true"] .arrow{opacity:1}
+/* Phân trang */
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:14px;font-size:13px;color:var(--muted)}
+.pager button{background:var(--bg2);border:1px solid var(--border);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;transition:background-color .15s,border-color .15s,transform .1s}
+.pager button svg{width:14px;height:14px;fill:currentColor}
+.pager button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pager button:active:not(:disabled){transform:scale(.92)}
+.pager button:disabled{opacity:.35;cursor:default}
+/* Nút xuất CSV + nút sửa tên inline + nút dạng liên kết (quên mật khẩu) */
+.btn-outline{background:none;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:7px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s,transform .1s}
+.btn-outline svg{width:14px;height:14px;fill:currentColor}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-outline:active{transform:scale(.95)}
+.name-edit-btn{background:none;border:0;color:var(--muted);width:40px;height:40px;display:inline-grid;place-items:center;border-radius:6px;vertical-align:middle;margin-left:2px;transition:color .15s,background-color .15s}
+.name-edit-btn svg{width:18px;height:18px;fill:currentColor}
+.name-edit-btn:hover{color:var(--accent);background:var(--ov-06)}
+.name-edit-btn.danger:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.name-edit-row{display:flex;align-items:center;gap:4px}
+.name-edit-row input{background:var(--bg2);border:1px solid var(--accent);border-radius:7px;padding:4px 7px;font-size:13px;color:var(--text);width:140px}
+.link-btn{background:none;border:0;color:var(--accent);font-size:12px;text-decoration:underline;padding:0}
+.link-btn:hover{opacity:.8}
+.field-msg{font-size:12px;margin-top:6px;min-height:1em}
+.field-msg.ok{color:var(--good)}
+.field-msg.bad{color:var(--bad)}
+/* Thông báo nổi góc màn hình — thay cho alert() của trình duyệt */
+#toastWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:100;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 32px))}
+@media (max-width:900px){#toastWrap{bottom:calc(100px + env(safe-area-inset-bottom,0px))}}
+.toast{display:flex;align-items:flex-start;gap:10px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.45;animation:toastIn .22s ease}
+.toast.out{animation:toastOut .18s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(6px)}}
+.toast .ic{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.toast .ic svg{width:13px;height:13px}
+.toast.ok .ic{background:color-mix(in srgb,var(--good) 20%,transparent);color:var(--good)}
+.toast.error .ic{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
+.toast.warn .ic{background:color-mix(in srgb,var(--mid) 20%,transparent);color:var(--mid)}
+.toast .msg{flex:1;min-width:0;overflow-wrap:anywhere;padding-top:2px}
+.toast .x{background:none;border:0;color:var(--muted);flex:none;padding:0;width:18px;height:18px;display:grid;place-items:center;border-radius:5px}
+.toast .x svg{width:11px;height:11px;fill:currentColor}
+.toast .x:hover{color:var(--text);background:var(--ov-06)}
+/* Dải cảnh báo mất kết nối — hiện ngay dưới thanh điều hướng khi tự làm mới bị lỗi liên tục */
+.offline-banner{background:color-mix(in srgb,var(--bad) 14%,var(--bg2));color:var(--text);border-bottom:1px solid color-mix(in srgb,var(--bad) 35%,transparent);padding:9px 20px;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;text-align:center}
+.offline-banner.hidden{display:none}
+.offline-banner .link-btn{white-space:nowrap}
+/* Thanh thao tác hàng loạt khi chọn nhiều dòng trong bảng */
+.bulkbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--ov-08);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.bulkbar b{color:var(--text)}
+.btn-outline.danger-outline{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.btn-outline.danger-outline:hover{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.btn-primary.danger{background:var(--bad);color:#fff}
+.btn-primary.danger:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 8px 22px -6px color-mix(in srgb,var(--bad) 60%,transparent)}
+td.sel-cell,th.sel-cell{width:1%;padding-right:2px}
+td.sel-cell input,th.sel-cell input{width:17px;height:17px;cursor:pointer;accent-color:var(--accent)}
+/* Lời chào cá nhân hoá ở Tổng quan */
+.greeting{color:var(--accent);font:600 13px var(--display);letter-spacing:.02em;margin:0 0 6px}
+/* Danh sách lệnh đồng bộ xuống máy PoseAI + học sinh cần chú ý — dùng chung bố cục dòng */
+.cmds{display:flex;flex-direction:column;gap:8px}
+.cmd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;background:var(--ov-06);border:1px solid transparent;border-radius:10px;padding:8px 11px;font-size:13px}
+.cmd .ic{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--ov-08)}
+.cmd .ic svg{width:15px;height:15px;display:block;fill:currentColor}
+.cmd .t{min-width:0;overflow-wrap:anywhere}
+.cmd .t span{color:var(--muted);font-size:12px}
+.cmd .st{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
+.cmd.wait{background:color-mix(in srgb,var(--mid) 12%,transparent);border-color:color-mix(in srgb,var(--mid) 30%,transparent)}
+.cmd.wait .ic{background:color-mix(in srgb,var(--mid) 20%,transparent)}
+.cmd.wait .st{color:var(--mid)}
+/* Hộp chọn học sinh gõ tìm được (dùng ở bộ lọc Buổi tập, thay cho <select> cuộn dài) */
+.cbwrap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);min-width:0}
+.combo{position:relative;display:inline-flex}
+.cbbtn{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:7px 11px;font-size:13px;color:var(--text);display:inline-flex;align-items:center;gap:9px;min-width:185px;justify-content:space-between;text-align:left}
+.cbbtn[aria-expanded="true"]{border-color:var(--accent)}
+.cbbtn svg{width:13px;height:13px;flex:none;color:var(--muted)}
+.cbbtn .cur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbpop{position:absolute;z-index:50;top:calc(100% + 6px);left:0;width:min(320px,80vw);background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+.cbpop .searchbox{width:100%;max-width:none;margin-bottom:8px}
+.cblist{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow-y:auto}
+.cblist button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:9px;color:var(--text);font-size:13px;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:38px;width:100%}
+.cblist button[hidden]{display:none}
+.cblist button:hover{background:var(--ov-08)}
+.cblist button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.cblist .n{color:var(--muted);font-size:11px;white-space:nowrap;flex:none}
+.cbempty{color:var(--muted);font-size:12px;padding:9px 10px;text-align:center}
+.cbhint{color:var(--muted);font-size:11px;padding:7px 2px 0;border-top:1px solid var(--border);margin-top:8px}
+@media (max-width:900px){
+  .cbwrap{flex:1 1 100%}
+  .combo{display:flex;flex:1}
+  .cbbtn{width:100%;min-width:0}
+  .cbpop{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:74vh;box-shadow:0 -10px 40px #000000aa}
+}
+/* Nút icon tròn dùng chung: làm mới, cài app */
+.icon-btn{background:var(--bg2);border:1px solid var(--border);border-radius:10px;width:40px;height:40px;display:grid;place-items:center;color:var(--muted);flex:none;transition:border-color .15s,color .15s,transform .1s}
+.icon-btn svg{width:18px;height:18px;fill:currentColor}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn[disabled]{opacity:.5;cursor:default}
+.icon-btn.spin svg{animation:spin .8s linear infinite}
+/* Danh sách mô tả (chi tiết buổi tập) */
+.modal-box dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;font-size:13px;margin:14px 0 0}
+.modal-box dt{color:var(--muted)}
+.modal-box dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.modal-box.wide{max-width:420px}
+.steps{margin:14px 0 0;padding-left:20px;font-size:14px;line-height:1.7}
+.steps li{margin-bottom:6px}
+/* Modal cài đặt tài khoản */
+.modal-overlay{position:fixed;inset:0;background:rgba(5,7,12,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:80;padding:20px}
+.modal-overlay.hidden{display:none}
+.modal-box{width:100%;max-width:360px;max-height:calc(100vh - 40px);overflow-y:auto;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px;box-shadow:var(--shadow)}
+.modal-box h3{font-size:18px;margin-bottom:4px}
+.modal-box .sub{margin-bottom:14px}
+.modal-box label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+.modal-box input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--text)}
+.modal-box input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.modal-actions{display:flex;gap:10px;margin-top:18px}
+.modal-actions .btn-ghost,.modal-actions .btn-primary{width:auto;flex:1}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.seg button{background:none;border:0;padding:6px 12px;border-radius:7px;color:var(--muted);font-size:13px;transition:background-color .15s,color .15s,transform .1s}
+.seg button:hover{color:var(--text);background:var(--ov-06)}
+.seg button:active{transform:scale(.92)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+.seg button[aria-pressed="true"]:hover{background:var(--surface)}
+/* Không dùng backdrop-filter ở đây: .card lặp lại ~15 lần/trang, blur GPU-tốn trên từng cái
+   cộng dồn gây giật khi cuộn. Nền đặc hơn (--grad1/--grad2) thay cho blur xuyên thấu. */
+.card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:18px 20px;min-width:0;box-shadow:0 8px 24px -6px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.18),inset 0 1px 0 var(--ov-04)}
+.card h2{font-size:16px;margin-bottom:2px}
+.card .hint{color:var(--muted);font-size:12px;margin:0 0 14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-bottom:16px}
+.kpi .lbl{color:var(--muted);font-size:13px}
+.kpi .val{font:600 34px/1.15 var(--display);margin:6px 0 2px;font-variant-numeric:tabular-nums;text-shadow:0 0 22px color-mix(in srgb,var(--accent) 28%,transparent)}
+.kpi .val small{font-size:16px;color:var(--muted);font-weight:500}
+.kpi .dl{font-size:12px;color:var(--muted)}
+.dl .up{color:var(--good)} .dl .down{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;align-items:start}
+.grid2.b{grid-template-columns:1fr 1.5fr}
+.grid2.c{grid-template-columns:1fr 1fr}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;align-items:start}
+.hbar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-size:13px;margin-bottom:10px}
+.hbar .nm{overflow-wrap:anywhere}
+.track{height:8px;border-radius:99px;background:var(--ov-12);overflow:hidden}
+.track i{display:block;height:100%;border-radius:99px}
+.hbar .n{font-variant-numeric:tabular-nums;color:var(--muted);min-width:2.5em;text-align:right}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:hover{background:var(--ov-08)}
+tr.sel{background:var(--glow-weak)}
+tr[data-student]{cursor:pointer;transition:background-color .1s}
+tr[data-student]:active{background:var(--glow-weak)}
+tr.flash{animation:flashrow 3s ease-out 1}
+@keyframes flashrow{0%{background:var(--glow-mid)}100%{background:transparent}}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.tag::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-weight:600;font-size:12px;border:1px solid}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent);background:color-mix(in srgb,var(--good) 10%,transparent)}
+.pill.mid{color:var(--mid);border-color:color-mix(in srgb,var(--mid) 35%,transparent);background:color-mix(in srgb,var(--mid) 10%,transparent)}
+.pill.low{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+svg text.ax{fill:var(--muted);font-size:11px;font-family:var(--body)}
+svg .grid{stroke:var(--ov-12);stroke-width:1}
+.chart{width:100%;height:auto;display:block}
+.empty{color:var(--muted);padding:24px 0;text-align:center;font-size:13px}
+.detail{margin-top:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}
+.stats div{background:var(--ov-08);border-radius:10px;padding:10px 12px}
+.stats b{display:block;font:600 22px var(--display);text-shadow:0 0 16px color-mix(in srgb,var(--accent) 22%,transparent)}
+.stats span{font-size:12px;color:var(--muted)}
+select{background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px}
+.foot{margin-top:28px;color:var(--muted);font-size:12px}
+.code{font-family:var(--mono);color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Heatmap lịch tập */
+.heat{display:grid;grid-template-rows:repeat(7,15px);grid-auto-flow:column;gap:4px;overflow-x:auto;padding-bottom:4px}
+.heat i{width:15px;height:15px;border-radius:3px;display:block}
+.heatwrap{display:flex;gap:10px;align-items:flex-start}
+.heatdays{display:grid;grid-template-rows:repeat(7,15px);gap:4px;font-size:10px;color:var(--muted);padding-top:1px}
+.heatlegend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:12px}
+.heatlegend i{width:11px;height:11px;border-radius:3px;display:block}
+/* Huy hiệu */
+.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:16px}
+.badge{display:flex;gap:14px;align-items:center}
+.badge .ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.badge .ico svg{width:21px;height:21px}
+.badge .who{font:600 15px var(--display);overflow-wrap:anywhere}
+.badge .lbl{font-size:12px;color:var(--muted)}
+.badge .meta{font-size:12px;color:var(--muted);margin-top:2px}
+/* Bảng xếp hạng */
+.rank{display:flex;flex-direction:column;gap:8px}
+.rank .row{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:7px 8px;border-radius:10px;background:var(--ov-06)}
+.rank .pos{font:600 14px var(--display);color:var(--muted);text-align:center}
+.rank .row:nth-child(1) .pos{color:#F2B544}
+.rank .row:nth-child(2) .pos{color:#cfd8e3}
+.rank .row:nth-child(3) .pos{color:#c98a52}
+.rank .nm{font-size:13px;overflow-wrap:anywhere}
+.ringwrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+/* Màn hình đăng nhập / tải / lỗi */
+.center-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{width:100%;max-width:360px;background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:32px 28px;backdrop-filter:blur(6px)}
+.login-card .brand{justify-content:center;margin-bottom:22px;font-size:22px}
+.login-card .brand .brand-mark{height:40px}
+.login-card .brand .brand-word{height:24px}
+.login-card label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+.login-card input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;transition:border-color .15s,box-shadow .15s}
+.login-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent);outline:none}
+.login-card .err{color:var(--bad);font-size:13px;margin-top:12px;min-height:1em}
+/* Nút dùng chung — nền đặc (CTA chính) và nút viền (phụ), có hover/nhấn rõ ràng */
+.btn-primary{width:100%;background:var(--accent);color:#06141f;font-family:var(--display);font-weight:600;border:0;border-radius:10px;padding:11px;font-size:14px;transition:transform .1s,box-shadow .15s,filter .15s}
+.btn-primary:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 8px 22px -6px color-mix(in srgb,var(--accent) 60%,transparent)}
+.btn-primary:active:not(:disabled){transform:scale(.97)}
+.btn-primary:disabled{opacity:.6;cursor:default}
+.btn-ghost{width:100%;background:var(--ov-06);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:14px;transition:transform .1s,border-color .15s,background-color .15s}
+.btn-ghost:hover{border-color:var(--accent);background:var(--ov-08);color:var(--accent)}
+.btn-ghost:active{transform:scale(.97)}
+.login-card button[type=submit]{margin-top:20px}
+.login-card .hint{color:var(--muted);font-size:12px;margin-top:16px;text-align:center}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--ov-18);border-top-color:var(--accent);animation:spin 0.8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* =========================================================================
+   TRANG GIỚI THIỆU (landing) — thay cho màn đăng nhập trống trước đây.
+   Bố cục theo mẫu trang giới thiệu sản phẩm hiện đại: header dính mờ nền,
+   hero hai cột, dải số liệu, "cách hoạt động" 3 bước, nhóm bài tập, phần
+   dành cho giáo viên, rồi mới tới khung đăng nhập ở cuối trang.
+   Dùng toàn biến --* nên tự chạy đúng ở cả giao diện tối lẫn sáng.
+   ========================================================================= */
+.lp{min-height:100vh;display:flex;flex-direction:column}
+/* Gỡ bỏ phần định dạng <main> của bảng điều khiển (lề, chiều rộng tối đa, chỗ chừa
+   cho thanh điều hướng đáy) — trang giới thiệu cần các dải nền chạy hết chiều ngang,
+   phần giới hạn bề rộng do .lp-wrap đảm nhiệm. */
+.lp-main{flex:1;padding:0;max-width:none;margin:0}
+.lp-wrap{max-width:1120px;margin:0 auto;padding:0 24px;width:100%}
+.lp [id]{scroll-margin-top:86px}
+.lp-head{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;padding:11px 24px;background:color-mix(in srgb,var(--bg2) 86%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.lp-head .brand{flex:none}
+.lp-nav{display:flex;gap:2px;margin-left:auto}
+.lp-nav a{color:var(--muted);text-decoration:none;font:600 13px var(--display);padding:8px 13px;border-radius:999px;transition:color .15s,background-color .15s}
+.lp-nav a:hover{color:var(--text);background:var(--ov-06)}
+.btn-pill{background:var(--accent);color:#06141f;border:0;border-radius:999px;padding:10px 20px;font:600 13.5px var(--display);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;transition:filter .15s,transform .1s,border-color .15s,background-color .15s}
+.btn-pill:hover{filter:brightness(1.08)}
+.btn-pill:active{transform:scale(.96)}
+.btn-pill svg{width:15px;height:15px;fill:currentColor}
+.btn-pill.ghost{background:var(--ov-08);color:var(--text);border:1px solid var(--border)}
+.btn-pill.ghost:hover{filter:none;border-color:var(--accent);color:var(--accent);background:var(--ov-12)}
+.lp-head .btn-pill{flex:none;margin-left:4px}
+/* Hero */
+/* Hero có mô hình 3D làm NỀN: model-viewer phủ kín khối hero ở lớp dưới cùng,
+   lớp phủ tối nằm giữa, chữ/nút nằm trên cùng và đè lên mô hình. */
+.lp-hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(560px,76vh,760px);overflow:hidden}
+.lp-hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,color-mix(in srgb,var(--bg) 92%,transparent) 26%,color-mix(in srgb,var(--bg) 55%,transparent) 48%,color-mix(in srgb,var(--bg) 12%,transparent) 68%,transparent 84%)}
+.lp-hero-copy{position:relative;z-index:2;display:grid;align-items:center;
+  padding-block:clamp(38px,6vw,76px);
+  /* Không chặn thao tác kéo xoay: cả khối chữ cho chuột/ngón tay "xuyên qua" xuống mô hình,
+     chỉ các nút bấm mới nhận sự kiện trở lại. Nhờ vậy vùng kéo gần như là cả khối hero. */
+  pointer-events:none}
+.lp-hero-copy a,.lp-hero-copy button{pointer-events:auto}
+.lp-hero-copy>div{max-width:min(560px,56%)}
+.lp-hero h1{font-size:clamp(31px,4.8vw,50px);line-height:1.13;letter-spacing:-.01em;margin-bottom:18px}
+.lp-hero h1 em{font-style:normal;color:var(--accent)}
+.lp-lead{color:var(--muted);font-size:clamp(14.5px,1.6vw,16.5px);line-height:1.7;margin:0 0 26px;max-width:52ch}
+.lp-actions{display:flex;gap:11px;flex-wrap:wrap}
+/* Nền đặc hơn + làm mờ hậu cảnh: huy hiệu này nằm đè lên mô hình 3D nên nền quá trong
+   sẽ bị chữ lẫn vào thân máy sáng màu phía sau. */
+.lp-badge{display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;background:color-mix(in srgb,var(--bg2) 82%,transparent);backdrop-filter:blur(6px);border:1px solid var(--border);font-size:12.5px;color:var(--muted);margin-bottom:20px}
+.lp-badge i{width:7px;height:7px;border-radius:50%;background:var(--good);flex:none;display:block}
+/* Khu vực mô hình 3D ở hero + các thẻ kết quả nổi.
+   Vùng kéo-xoay được nới rộng hết chiều ngang cột (tràn qua lề .lp-wrap bằng margin âm)
+   để dễ thao tác; theo yêu cầu thì ưu tiên vùng kéo rộng, cuộn dọc trên di động vẫn
+   giữ được nhờ touch-action:pan-y bên dưới. */
+/* Nền trang trí phía sau mô hình: quầng sáng + lưới chấm mờ dần ra rìa */
+.lp-hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(60% 55% at 62% 45%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%)}
+.lp-hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:radial-gradient(var(--ov-12) 1px,transparent 1px);background-size:24px 24px;
+  -webkit-mask-image:radial-gradient(ellipse 62% 58% at 62% 46%,#000,transparent);
+  mask-image:radial-gradient(ellipse 62% 58% at 62% 46%,#000,transparent)}
+/* touch-action:pan-y đặt bằng CSS chứ không chỉ bằng thuộc tính của model-viewer —
+   thuộc tính đó không đổi thành CSS thật (kiểm tra thấy vẫn là "auto"), mà nếu để auto
+   thì trên điện thoại vuốt dọc ngay trên mô hình sẽ bị giữ lại để xoay, không cuộn được trang.
+   Dùng visibility thay vì hiệu ứng mờ dần: opacity có transition sẽ kẹt ở 0 nếu đồng hồ
+   hoạt ảnh bị tạm dừng (tab ẩn/nền), còn visibility đổi tức thì nên luôn chắc chắn hiện ra. */
+/* Thứ tự lớp trong hero: 0 = mô hình 3D (nền), 1 = lớp phủ tối, 2 = chữ/nút, 3 = thẻ nổi.
+   Khung mô hình chiếm phần phải của hero (chừa chỗ cho chữ bên trái) — KHÔNG dời bằng
+   camera-target, vì khi để bán kính "auto" thì khung hình được canh quanh chính điểm đó,
+   dời ngang là mô hình lệch ra khỏi khung và bị cắt (đã đo: lệch -0.04m là chạm mép phải).
+   .lp-model-stage KHÔNG đặt z-index: để nó không tạo ngữ cảnh xếp lớp riêng, nhờ vậy thẻ
+   nổi bên trong (z-index 3) vẫn nằm trên khối chữ (z-index 2) của hero. */
+/* Tăng lề trái để đẩy mô hình lệch sang phải. Thu hẹp bề ngang khung KHÔNG làm máy nhỏ đi
+   (cỡ máy bám theo chiều cao khung), chỉ dời tâm khung sang phải — tâm dịch bằng một nửa
+   mức tăng của lề trái. */
+.lp-model-stage{position:absolute;top:0;bottom:0;right:0;left:clamp(0px,40%,540px)}
+.lp-model{position:absolute;inset:0;z-index:0;width:100%;height:100%;background:transparent;touch-action:pan-y;--poster-color:transparent;--progress-bar-color:var(--accent);--progress-mask:transparent;visibility:hidden}
+.lp-model.ready{visibility:visible}
+/* Nhãn gợi ý chỉ hiện khi mô hình 3D đã dựng xong (dùng bộ chọn anh em ~ nên thẻ này
+   phải nằm ngay sau <model-viewer> trong DOM) */
+.lp-model-hint{position:absolute;z-index:3;top:calc(50% + 172px);left:calc(50% + 52px);display:none;align-items:center;gap:6px;background:var(--ov-06);border:1px solid var(--border);padding:4px 11px;border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.lp-model-hint svg{width:12px;height:12px;fill:currentColor}
+.lp-model.ready ~ .lp-model-hint{display:inline-flex}
+/* Dải số liệu */
+.lp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.lp-stat{background:var(--bg2);padding:19px 16px;text-align:center}
+.lp-stat b{display:block;font:600 clamp(19px,4.4vw,25px)/1.2 var(--display);margin-bottom:5px;font-variant-numeric:tabular-nums}
+.lp-stat span{font-size:12.5px;color:var(--muted);line-height:1.45;display:block}
+/* Khung mục */
+.lp-sec{padding:clamp(52px,7.5vw,100px) 0}
+.lp-sec.alt{background:var(--ov-04);border-block:1px solid var(--border)}
+.lp-eyebrow{display:inline-block;font:600 11.5px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:13px}
+.lp-sec-head{text-align:center;max-width:660px;margin:0 auto clamp(30px,4.5vw,52px)}
+.lp-sec-head h2{font-size:clamp(23px,3.2vw,33px);line-height:1.26;margin-bottom:12px}
+.lp-sec-head p{color:var(--muted);font-size:14.5px;margin:0;line-height:1.65}
+.lp-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}
+.lp-card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:23px 21px;box-shadow:0 8px 24px -10px rgba(0,0,0,.3)}
+.lp-card h3{font-size:16.5px;margin-bottom:9px}
+.lp-card p{color:var(--muted);font-size:13.5px;line-height:1.65;margin:0}
+.lp-step-n{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font:600 15px var(--display);margin-bottom:15px}
+/* Thẻ bài tập */
+.lp-ex{--c:var(--accent);position:relative;overflow:hidden;background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:22px 21px;box-shadow:0 8px 24px -10px rgba(0,0,0,.3)}
+.lp-ex::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c)}
+/* Icon bài tập là hình người đầy đủ (lấy từ app kiosk) chứ không phải ký hiệu đơn giản,
+   nên để ô lớn hơn một chút — hình Plank/Push-up nằm ngang sẽ quá nhỏ nếu bó trong 22px */
+.lp-ex .ico{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);margin-bottom:14px}
+.lp-ex .ico svg{width:38px;height:38px;fill:currentColor}
+.lp-ex h3{font-size:16.5px;margin-bottom:8px}
+.lp-ex > p{color:var(--muted);font-size:13.5px;line-height:1.6;margin:0 0 14px}
+.lp-ex ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+.lp-ex li{font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+.lp-ex li svg{width:13px;height:13px;fill:var(--c);flex:none;margin-top:3px}
+/* Hai cột: tính năng + ảnh xem trước */
+.lp-split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(26px,4.5vw,52px);align-items:center}
+.lp-split h2{font-size:clamp(23px,3.2vw,31px);line-height:1.26;margin-bottom:13px}
+.lp-split > div > p.lp-lead{margin-bottom:26px}
+.lp-feats{display:flex;flex-direction:column;gap:17px}
+.lp-feat{display:flex;gap:14px}
+.lp-feat .ico{width:38px;height:38px;border-radius:11px;background:var(--ov-08);color:var(--accent);display:grid;place-items:center;flex:none}
+.lp-feat .ico svg{width:18px;height:18px;fill:currentColor}
+.lp-feat h3{font-size:14.5px;margin-bottom:4px}
+.lp-feat p{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+/* Khung xem trước dạng bảng điều khiển thu nhỏ */
+.lp-prev{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 18px 44px -20px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.18)}
+.lp-prev-top{display:flex;align-items:center;gap:7px;margin-bottom:14px}
+.lp-prev-top i{width:9px;height:9px;border-radius:50%;background:var(--ov-18);display:block}
+.lp-prev-top span{margin-left:auto;font-size:11px;color:var(--muted)}
+.lp-prev-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}
+.lp-prev-kpi{background:var(--ov-06);border-radius:10px;padding:11px 12px}
+.lp-prev-kpi b{display:block;font:600 19px var(--display);font-variant-numeric:tabular-nums}
+.lp-prev-kpi span{font-size:10.5px;color:var(--muted)}
+.lp-prev-rows{display:flex;flex-direction:column;gap:7px}
+.lp-prev-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:var(--ov-06);border-radius:9px;padding:8px 11px;font-size:12px}
+.lp-prev-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Khung đăng nhập cuối trang */
+.lp-login{padding:clamp(52px,7.5vw,96px) 0;display:grid;place-items:center}
+.lp-login .login-card{margin:0}
+.lp-login .lp-sec-head{margin-bottom:clamp(24px,3.5vw,36px)}
+/* Mục Facebook.
+   Hai khung nhúng của Facebook luôn có nền TRẮNG và không nhận được biến màu của trang,
+   nên để chúng trong thẻ nền trắng cố định cho ra vẻ chủ ý, thay vì để một mảng trắng
+   chói lạc lõng giữa nền tối. */
+.lp-fb{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(18px,2.6vw,30px);align-items:start}
+.lp-fb-panel{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:22px 21px;box-shadow:0 8px 24px -10px rgba(0,0,0,.3)}
+.lp-fb-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.lp-fb-brand .ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#1877F2;flex:none}
+.lp-fb-brand .ico svg{width:23px;height:23px;fill:#fff}
+.lp-fb-brand b{display:block;font-size:15px;line-height:1.3}
+.lp-fb-brand span{font-size:12.5px;color:var(--muted)}
+.lp-fb-panel > p{color:var(--muted);font-size:13.5px;line-height:1.65;margin:0 0 16px}
+.lp-fb-panel .btn-primary{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none}
+.lp-fb-panel .btn-primary svg{width:16px;height:16px;fill:currentColor}
+.lp-fb-embed{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.lp-fb-embed iframe{display:block;border:0;width:100%}
+/* Cột phải PHẢI có min-width:0. Khung bài đăng của Facebook rộng cố định 350px (mức nhỏ
+   nhất họ cho phép), mà kích thước tối thiểu tự động của một ô lưới là min-content — nên
+   nếu không đặt min-width:0 thì cái 350px đó ép cả trang rộng ra, máy hẹp hơn ~376px bị
+   giãn ngang toàn trang. */
+.lp-fb > *{min-width:0}
+/* Khung bài đăng cao cố định (khung nhúng dạng iframe thuần không tự co giãn theo nội dung),
+   nên vuốt mờ ở đáy để chỗ bị cắt trông như cố ý, kèm liên kết mở bài đầy đủ. */
+.lp-fb-post{position:relative}
+/* Máy hẹp hơn 350px thì thu nhỏ bằng transform. Phải thu nhỏ LỚP BỌC chứ không phải
+   iframe: transform không làm giảm chỗ chiếm trong bố cục, nên nếu thu nhỏ thẳng iframe
+   thì nó vẫn chiếm 350px — vừa chừa dải trắng bên phải, vừa làm trang rộng ra. Lớp bọc
+   bị cắt bởi overflow:hidden của .lp-fb-embed, còn chiều cao do JS đặt lại theo tỉ lệ. */
+.lp-fb-scale{transform-origin:top left}
+.lp-fb-post::after{content:"";position:absolute;left:0;right:0;bottom:0;height:58px;pointer-events:none;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.lp-fb-side-embed{margin-top:16px}
+.lp-fb-note{margin:12px 0 0;font-size:12px;color:var(--muted);line-height:1.6}
+.lp-fb-link{display:inline-flex;align-items:center;gap:6px;margin-top:13px;font-size:13px;color:var(--accent);text-decoration:none}
+.lp-fb-link:hover{text-decoration:underline}
+.lp-fb-link svg{width:13px;height:13px;fill:currentColor}
+@media (max-width:860px){ .lp-fb{grid-template-columns:1fr} }
+.lp-foot{border-top:1px solid var(--border);padding:24px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.6}
+@media (max-width:860px){
+  .lp-split{grid-template-columns:1fr}
+  .lp-grid3{grid-template-columns:1fr}
+  .lp-nav{display:none}
+  .lp-head{gap:10px;padding:10px 16px}
+  .lp-head .btn-pill{margin-left:auto}
+  /* Di động: chia hero thành 2 hàng — hàng 1 cho mô hình, hàng 2 cho chữ.
+     Mô hình là Ô LƯỚI (không còn định vị tuyệt đối theo % cố định) nên luôn nhận hết
+     phần chiều cao còn thừa sau khi xếp chữ: màn hình nhỏ chữ xuống nhiều dòng thì hero
+     tự cao lên, mô hình vẫn giữ được ít nhất 240px chứ không bị chữ ăn mất như trước. */
+  /* Hero cao hơn + hàng mô hình tối thiểu lớn hơn => máy hiện to hơn, vì cỡ máy tỉ lệ
+     thuận với chiều cao hàng 1 (góc nhìn dọc cố định, không thể kéo máy ảnh lại gần
+     mà không có nguy cơ cắt mép ở màn hình hẹp). */
+  .lp-hero{min-height:clamp(680px,97vh,900px);text-align:center;
+           display:grid;grid-template-rows:minmax(300px,1fr) auto}
+  .lp-model-stage{position:relative;grid-row:1;inset:auto;left:auto;right:auto;width:100%;height:100%}
+  /* Khối chữ kéo ngược lên đè khoảng 72px vào chân mô hình -> vẫn có hiệu ứng chồng lớp
+     nhưng mức đè là CỐ ĐỊNH, không phụ thuộc chiều cao đoạn văn. */
+  .lp-hero-copy{grid-row:2;align-self:auto;align-items:end;position:relative;
+                margin-top:-72px;padding-bottom:clamp(24px,6vw,42px)}
+  .lp-hero-copy>div{max-width:none}
+  .lp-hero .lp-lead{margin-inline:auto}
+  .lp-hero .lp-actions{justify-content:center}
+  /* Lớp phủ chuyển sang bám theo khối chữ (thay cho .lp-hero-scrim phủ cả hero theo %),
+     để vùng tối luôn nằm đúng sau chữ dù hàng mô hình cao bao nhiêu. */
+  .lp-hero-scrim{display:none}
+  .lp-hero-copy::before{content:"";position:absolute;left:0;right:0;top:-48px;bottom:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,transparent 0,color-mix(in srgb,var(--bg) 60%,transparent) 32%,color-mix(in srgb,var(--bg) 92%,transparent) 56%,var(--bg) 74%)}
+  .lp-hero::before{background:radial-gradient(74% 34% at 50% 27%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 72%)}
+  .lp-hero::after{-webkit-mask-image:radial-gradient(ellipse 74% 30% at 50% 27%,#000,transparent);mask-image:radial-gradient(ellipse 74% 30% at 50% 27%,#000,transparent)}
+  /* Hình máy chiếm y 24-74% của hàng 1 — đặt nhãn gợi ý vào dải trống bên dưới, canh giữa */
+  .lp-model-hint{top:80%;left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
+  .lp-prev-kpis{grid-template-columns:1fr 1fr}
+}
+/* Máy rất hẹp (<=360px): logo + nút "Đăng nhập" ở header cộng lại vượt quá bề ngang,
+   gây cuộn ngang vài px. Thu nhỏ cả hai lại cho vừa. */
+@media (max-width:360px){
+  .lp-head{padding:10px 12px;gap:8px}
+  .lp-head .brand-mark,.lp-head .brand-word{height:18px}
+  .lp-head .btn-pill{padding:9px 14px;font-size:12.5px}
+}
+@media (max-width:900px){
+  #topbar{justify-content:space-between;padding:10px 14px;gap:10px}
+  .live{display:none}
+  main{padding:20px 16px calc(132px + env(safe-area-inset-bottom,0px))}
+  .grid2,.grid2.b,.grid2.c,.grid3{grid-template-columns:1fr}
+
+  /* Navbar thứ 2 — thanh điều hướng nổi cố định dưới đáy, to & nổi bật như mẫu bottom-nav của ASM */
+  .top-pill-wrap{display:none}
+  .bottom-pill-wrap{display:flex;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:auto}
+  .bottom-pill-wrap .nav-pill{gap:6px;padding:7px;background:color-mix(in srgb,var(--bg2) 94%,transparent);border:1px solid var(--border);box-shadow:0 18px 40px -10px #000000b0,0 4px 14px -2px #00000080,inset 0 1px 0 var(--ov-04);backdrop-filter:blur(14px)}
+  /* Nút ở thanh dưới: bình thường chỉ hiện icon; tab đang mở thì nở rộng ra kèm tên tab.
+     Co giãn bằng max-width (0 -> 150px) chứ không dùng mẹo grid 0fr->1fr: mẹo đó chỉ đúng
+     với grid-template-ROWS (chiều cao auto), còn cột co giãn nằm trong flex item tự co
+     theo nội dung thì 1fr tính ra 0 nên chữ không bao giờ hiện. */
+  .bottom-pill-wrap .pill-btn{padding:15px 19px;border-radius:999px;gap:0;transition:background-color .2s,color .2s,transform .1s,box-shadow .2s,padding .25s cubic-bezier(.2,.7,.2,1),gap .25s cubic-bezier(.2,.7,.2,1)}
+  .bottom-pill-wrap .pill-btn svg{width:23px;height:23px}
+  .bottom-pill-wrap .pill-btn span{display:block;max-width:0;overflow:hidden;font:600 14px var(--display);white-space:nowrap;transition:max-width .25s cubic-bezier(.2,.7,.2,1)}
+  .bottom-pill-wrap .pill-btn[aria-current="page"]{background:var(--pc);color:#06141f;gap:9px;padding-right:22px;box-shadow:0 0 0 1px color-mix(in srgb,var(--pc) 55%,transparent),0 8px 22px -4px color-mix(in srgb,var(--pc) 75%,transparent)}
+  .bottom-pill-wrap .pill-btn[aria-current="page"] span{max-width:150px}
+  .bottom-pill-wrap .pill-btn:active{transform:scale(.9)}
+}
+/* =========================================================================
+   BỐ CỤC MỚI 13/12/2026 — đặt SAU các quy tắc cũ để ghi đè, không xoá quy tắc cũ.
+   - Màn rộng (>900px): thanh điều hướng thành cột dọc bên trái, dùng chung kiểu với
+     lop-hoc.html. Mục đang mở có "khớp + xương" (chấm + vạch) theo màu bài tập của tab.
+   - Thẻ phẳng hơn (bỏ gradient + bóng đổ nặng), 5 số tổng quan gộp thành một dải.
+   - Màn hẹp (<=900px) giữ nguyên thanh dưới đáy như cũ.
+   Giữ nguyên mọi id / class mà JS dùng.
+   ========================================================================= */
+:root{--panel:color-mix(in srgb,var(--bg2) 84%,transparent);--panel-solid:#0c1524}
+:root[data-theme="light"]{--panel:#ffffff;--panel-solid:#ffffff}
+@media (prefers-color-scheme:light){:root[data-theme="system"]{--panel:#ffffff;--panel-solid:#ffffff}}
+
+.card{background:var(--panel);box-shadow:none;backdrop-filter:none;border-radius:16px}
+.card h2{font-size:15px;letter-spacing:-.005em}
+.card .hint{margin-bottom:16px}
+.top h1{font-size:30px;letter-spacing:-.015em}
+.greeting{font:600 13px var(--display);color:var(--accent);margin:0 0 8px}
+
+/* 5 số tổng quan: một dải liền, chia bằng vạch 1px (nền vạch lộ qua khe gap) */
+.kpis{gap:1px;background:var(--border);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:18px}
+.kpis>.card.kpi{border:0;border-radius:0;background:var(--panel-solid);padding:18px 22px 17px}
+.kpi .val{font-size:32px;text-shadow:none;margin:8px 0 3px}
+.kpi .lbl{font-size:12.5px}
+
+.badges>.card,.grid3>.card{height:100%}
+.rank .row{background:var(--ov-04);border:1px solid transparent}
+.cmd{background:var(--ov-04)}
+.lang-slot-top{display:flex}
+
+@media (min-width:901px){
+  .app{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh}
+  #topbar{grid-column:1;grid-row:1 / span 2;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;gap:0;
+    padding:22px 14px 16px;border-bottom:0;border-right:1px solid var(--border);
+    background:color-mix(in srgb,var(--bg2) 90%,transparent);background-clip:border-box;backdrop-filter:blur(12px)}
+  #topbar>.brand{padding:0 8px;align-self:flex-start}
+  #offlineBanner{grid-column:2;grid-row:1}
+  main#root{grid-column:2;grid-row:2;padding:32px 36px 56px}
+  .top-pill-wrap{flex:none;display:block;margin-top:34px}
+  .top-pill-wrap .nav-pill{flex-direction:column;align-items:stretch;gap:3px;background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+  .top-pill-wrap .pill-btn{justify-content:flex-start;padding:11px 12px;border-radius:11px;font-size:13px;gap:11px;letter-spacing:.01em}
+  .top-pill-wrap .pill-btn svg{width:18px;height:18px}
+  .top-pill-wrap .pill-btn[aria-current="page"]{color:var(--text);background:color-mix(in srgb,var(--pc) 14%,transparent);box-shadow:none}
+  .top-pill-wrap .pill-btn[aria-current="page"] svg{color:var(--pc)}
+  .top-pill-wrap .pill-btn[aria-current="page"]::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--pc)}
+  .top-pill-wrap .pill-btn[aria-current="page"]::after{content:"";position:absolute;left:-17px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 3px var(--bg2)}
+  .top-right{margin-top:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 6px 0;border-top:1px solid var(--border)}
+  .top-right .live{flex:1 1 100%;font-size:12px;line-height:1.35}
+  .top-right .lang-slot-top{flex:1}
+  .top-right .icon-btn{width:36px;height:36px;border-radius:999px}
+  .acct-wrap{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin-top:2px;min-width:0}
+  .acct-meta{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+  .acct-meta b{font:600 12.5px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acct-meta span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #acctDropdown{top:auto;bottom:calc(100% + 10px);left:0;right:auto}
+}
+@media (max-width:900px){
+  .acct-meta{display:none}
+  .top-right{gap:8px}
+  .lang-btn{height:36px}
+}
+@media print{ .lang-sw{display:none!important} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* In báo cáo học sinh trên giấy */
+@media print{
+  body{background:#fff;color:#111}
+  #topbar,.bottom-pill-wrap,.filters,.foot,.pager,.icon-btn,.name-edit-btn,.live,.acct-wrap,.print-hide,.bulkbar,.sel-cell,.offline-banner,#toastWrap{display:none!important}
+  .app{display:block}
+  main{padding:0;max-width:none}
+  .card{background:#fff;border:1px solid #bbb;break-inside:avoid;box-shadow:none}
+  .kpi .val,.stats b,h1,h2,h3{color:#111;text-shadow:none}
+  .sub,.hint,.lbl,.dl,.code,span.nm,th{color:#555!important}
+  svg text{fill:#333!important}
+}
+</style>
+</head>
+<body>
+<div id="root-outer"></div>
+<div id="toastWrap" aria-live="polite"></div>
+<div id="confirmModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3></h3>
+    <p class="sub confirm-body"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-ghost" id="confirmCancel">Huỷ</button>
+      <button type="button" class="btn-primary" id="confirmOk">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CẤU HÌNH SUPABASE
+   SUPABASE_ANON_KEY là khoá publishable — an toàn để trong mã web, bảo mật
+   dựa vào RLS (device insert / teacher read). Không bao giờ dùng service_role.
+   ========================================================================= */
+const SUPABASE_URL = 'https://ghphefcczrkuumerciey.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_xcRyiuFhNOm8dAJ0u8NLpg_QAM4oypE';
+/* Hiện chỉ có một kiosk. Thêm máy thứ hai thì sửa chỗ này (và cho chọn máy). */
+const DEVICE_ID = 'poseai-01';
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth:{persistSession:true, autoRefreshToken:true}
+});
+
+/* ===== Theme sáng/tối/hệ thống — áp ngay khi script chạy để tránh nháy sai màu ===== */
+const Theme={
+  KEY:'poseai-theme',
+  get(){ try{ return localStorage.getItem(this.KEY)||'dark' }catch(e){ return 'dark' } },
+  apply(mode){
+    document.documentElement.setAttribute('data-theme',mode);
+    document.querySelectorAll('.theme-opt').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===mode?'true':'false'));
+    /* Ánh sáng mô hình 3D ở trang giới thiệu cũng phải đổi theo (xem applyModelLighting) */
+    if(typeof applyModelLighting==='function') applyModelLighting();
+  },
+  set(mode){
+    try{ localStorage.setItem(this.KEY,mode) }catch(e){}
+    this.apply(mode);
+  },
+  init(){ this.apply(this.get()) }
+};
+Theme.init();
+
+/* ===== Hằng số / tiện ích ===== */
+const EX={squat:{n:'Squat',c:'var(--c-squat)',hex:'#1BB4B4'},plank:{n:'Plank',c:'var(--c-plank)',hex:'#5B9BFF'},pushup:{n:'Push-up',c:'var(--c-pushup)',hex:'#F2B544'}};
+const exKey=e=>String(e||'').toLowerCase().replace(/[^a-z]/g,'');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* Bỏ dấu tiếng Việt để tìm kiếm không cần gõ dấu */
+const normVN=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const searchIcon='<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/><rect x="14.6" y="14.6" width="8" height="2.4" rx="1.2" transform="rotate(45 14.6 14.6)"/></svg>';
+const searchBox=(id,ph,val)=>`<div class="searchbox">${searchIcon}<input type="text" id="${id}" placeholder="${ph}" value="${esc(val||'')}" autocomplete="off"></div>`;
+const icoDownload='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3H13V13.17L16.59 9.59L18 11L12 17L6 11L7.41 9.59L11 13.17V3Z"/><rect x="4" y="19" width="16" height="2" rx="1"/></svg>';
+const icoTrash='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3H15L16 5H20V7H4V5H8L9 3Z"/><path d="M6 9H18L17 20A2 2 0 0 1 15 22H9A2 2 0 0 1 7 20L6 9Z"/></svg>';
+const icoPlus='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="11" y="4" width="2" height="16" rx="1"/><rect x="4" y="11" width="16" height="2" rx="1"/></svg>';
+const icoKey='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 14A5 5 0 1 1 11.9 8H21V12H19V15H16V12H11.9A5 5 0 0 1 7 14ZM7 10A1 1 0 1 0 7 12A1 1 0 0 0 7 10Z"/></svg>';
+const icoEdit='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21H6.75L17.81 9.94L14.06 6.19L3 17.25ZM20.71 7.04A1 1 0 0 0 20.71 5.63L18.37 3.29A1 1 0 0 0 16.96 3.29L15.13 5.12L18.88 8.87L20.71 7.04Z"/></svg>';
+const icoCheck='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12L3.4 13.4L9 19L21 7L19.6 5.6L9 16.2Z"/></svg>';
+const icoX='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71L12 12.01L5.7 5.71L4.29 7.12L10.59 13.42L4.29 19.72L5.7 21.13L12 14.83L18.3 21.13L19.71 19.72L13.41 13.42L19.71 7.12Z"/></svg>';
+const icoChevL='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 4.5L8 12L15.5 19.5L17 18L11 12L17 6Z"/></svg>';
+const icoInfo='<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/><circle cx="12" cy="8.3" r="1.15"/><rect x="10.9" y="10.7" width="2.2" height="6.3" rx="1.1"/></svg>';
+const icoRefresh='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5a7 7 0 1 0 6.33 4H21l-3-5-3 5h2.1A5 5 0 1 1 12 7V5Z"/></svg>';
+const icoPrint='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3H18V8H6V3Z"/><path d="M4 8H20A2 2 0 0 1 22 10V16A2 2 0 0 1 20 18H18V21H6V18H4A2 2 0 0 1 2 16V10A2 2 0 0 1 4 8ZM8 15V19H16V15H8Z"/></svg>';
+const icoInstall='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3H13V13.2L16.6 9.6L18 11L12 17L6 11L7.4 9.6L11 13.2V3Z"/><rect x="4" y="19" width="16" height="2" rx="1"/></svg>';
+const icoCaret='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.8 9.1L12 15.3L18.2 9.1L16.8 7.7L12 12.5L7.2 7.7Z"/></svg>';
+const icoChevR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 4.5L16 12L8.5 19.5L7 18L13 12L7 6Z"/></svg>';
+const icoClock='<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/><path d="M12 7A1 1 0 0 1 13 8V11.6L15.5 13.2A1 1 0 0 1 14.4 14.9L11.4 13A1 1 0 0 1 11 12.2V8A1 1 0 0 1 12 7Z"/></svg>';
+const icoDown='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6L10 12L13 9L20 16"/><path d="M4 6L10 12L13 9L20 16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 16H20V11Z"/></svg>';
+const icoAlert='<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/><rect x="10.9" y="6.5" width="2.2" height="7.3" rx="1.1"/><circle cx="12" cy="16.8" r="1.3"/></svg>';
+
+/* ===== Thông báo nổi (toast) — thay cho alert() của trình duyệt để không chặn thao tác
+   và hợp giao diện tối/sáng của trang. type: 'ok' | 'error' | 'warn' ===== */
+let toastSeq=0;
+function toast(msg,type){
+  type=type||'ok';
+  const wrap=document.getElementById('toastWrap');
+  if(!wrap) return;
+  const id='toast'+(++toastSeq);
+  const el=document.createElement('div');
+  el.className='toast '+type;
+  el.id=id;
+  el.innerHTML=`<span class="ic">${type==='ok'?icoCheck:icoAlert}</span><span class="msg">${esc(msg)}</span><button type="button" class="x" aria-label="Đóng">${icoX}</button>`;
+  el.querySelector('.x').addEventListener('click',()=>dismissToast(id));
+  wrap.appendChild(el);
+  setTimeout(()=>dismissToast(id), type==='ok'?3800:6000);
+}
+function dismissToast(id){
+  const el=document.getElementById(id);
+  if(!el||el.classList.contains('out')) return;
+  el.classList.add('out');
+  setTimeout(()=>el.remove(),200);
+}
+/* ===== Hộp xác nhận tuỳ chỉnh — thay cho confirm()/alert() chặn luồng của trình duyệt.
+   Trả Promise<boolean>: true nếu bấm nút chính, false nếu huỷ/bấm ra ngoài/Esc.
+   cancelText:null -> chỉ hiện 1 nút (dùng để thay alert() thông thường). ===== */
+function openConfirm({title,body,okText,cancelText,danger}){
+  okText=okText||'Xác nhận'; cancelText=cancelText===null?null:(cancelText||'Huỷ');
+  return new Promise(resolve=>{
+    const modal=document.getElementById('confirmModal');
+    modal.querySelector('h3').textContent=title||'';
+    modal.querySelector('.confirm-body').innerHTML=esc(body||'').replace(/\n/g,'<br>');
+    const okBtn=modal.querySelector('#confirmOk'), cancelBtn=modal.querySelector('#confirmCancel');
+    okBtn.textContent=okText;
+    okBtn.className='btn-primary'+(danger?' danger':'');
+    if(cancelText===null){ cancelBtn.hidden=true; } else { cancelBtn.hidden=false; cancelBtn.textContent=cancelText; }
+    modal.classList.remove('hidden');
+    function cleanup(result){
+      modal.classList.add('hidden');
+      okBtn.removeEventListener('click',onOk);
+      cancelBtn.removeEventListener('click',onCancel);
+      modal.removeEventListener('click',onOverlay);
+      resolve(result);
+    }
+    function onOk(){ cleanup(true) }
+    function onCancel(){ cleanup(false) }
+    function onOverlay(e){ if(e.target===modal) cleanup(false) }
+    okBtn.addEventListener('click',onOk);
+    cancelBtn.addEventListener('click',onCancel);
+    modal.addEventListener('click',onOverlay);
+    modal._confirmCancel=onCancel;
+    (cancelText===null?okBtn:cancelBtn).focus();
+  });
+}
+/* Sắp xếp danh sách theo cột bấm được trên tiêu đề bảng (vd state.sortStu/{col,dir}) */
+function applySort(arr,sortState,getters){
+  const g=getters[sortState&&sortState.col];
+  if(!g) return arr;
+  return arr.slice().sort((a,b)=>{
+    const av=g(a), bv=g(b);
+    if(av==null&&bv==null) return 0;
+    if(av==null) return 1; if(bv==null) return -1;
+    const r=typeof av==='string'?av.localeCompare(bv,'vi'):(av-bv);
+    return r*sortState.dir;
+  });
+}
+const sortTh=(label,col,sortState)=>{
+  const active=sortState.col===col;
+  const arrow=active?(sortState.dir===1?'▲':'▼'):'';
+  return `<th class="sortable" data-sort="${col}" data-active="${active}">${esc(label)}${arrow?`<span class="arrow">${arrow}</span>`:''}</th>`;
+};
+/* Xuất bảng ra CSV (UTF-8 BOM để Excel đọc đúng dấu tiếng Việt) */
+function exportCSV(filename,headers,rows){
+  const q=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const lines=[headers.map(q).join(','),...rows.map(r=>r.map(q).join(','))];
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const todayStr=()=>new Date(END||Date.now()).toISOString().slice(0,10);
+const VIEW_TITLES={'tong-quan':'Tổng quan','hoc-sinh':'Học sinh','buoi-tap':'Buổi tập'};
+const fmt=(v,d=1)=>Number(v).toLocaleString('vi-VN',{maximumFractionDigits:d});
+const DAY=864e5;
+const VN_TZ='Asia/Ho_Chi_Minh';
+function vnParts(iso){
+  const d=new Date(iso);
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:VN_TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+  const hm=new Intl.DateTimeFormat('vi-VN',{timeZone:VN_TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+  return {day,hm,ms:Date.parse(day+'T00:00:00Z')};
+}
+const dm=day=>day.slice(8,10)+'/'+day.slice(5,7);
+/* Thời lượng giây -> "5p30" / "45s"; buổi tập cũ chưa có số liệu thì "—" */
+const dur=s=>(s==null||s==='')?'—':(s>=60?`${Math.floor(s/60)}p${String(s%60).padStart(2,'0')}`:`${s}s`);
+const sumDur=list=>{const v=list.filter(s=>s.dur!=null);return v.length?v.reduce((t,s)=>t+s.dur,0):null};
+const avgReps=list=>{const v=list.filter(s=>s.reps!=null);return v.length?v.reduce((t,s)=>t+s.reps,0)/v.length:null};
+const avg=a=>a.length?a.reduce((t,s)=>t+s.score,0)/a.length:null;
+const cls=s=>s>=80?'good':s>=60?'mid':'low';
+const pill=s=>`<span class="pill ${cls(s)}">${s}</span>`;
+const exTag=k=>`<span class="tag" style="--c:${(EX[k]||{c:'#888'}).c}">${(EX[k]||{n:k}).n}</span>`;
+const topErr=s=>s.errors.length?s.errors.slice().sort((a,b)=>b.count-a.count)[0].name:'Không có lỗi';
+const allErrs=s=>s.errors.slice().sort((a,b)=>b.count-a.count);
+
+/* Tên học sinh (bảng public.students) — tên và mã HS ở 2 cột riêng */
+let NAMES={};
+const stuName=pid=>NAMES[pid]?esc(NAMES[pid]):'<span style="color:var(--muted)">Chưa đặt tên</span>';
+const plainName=pid=>NAMES[pid]||pid;
+
+/* ===== Dữ liệu từ Supabase ===== */
+function mapRow(r){
+  let errors=r.errors;
+  if(typeof errors==='string'){try{errors=JSON.parse(errors)}catch(e){errors=[]}}
+  if(!Array.isArray(errors)) errors=[];
+  const {day,hm,ms}=vnParts(r.recorded_at);
+  return {id:r.uuid,pid:r.profile_id,ex:exKey(r.exercise),score:r.score,errors,day,hm,ms,at:r.recorded_at,sortMs:Date.parse(r.recorded_at),reps:r.reps,dur:r.duration_s};
+}
+async function fetchSessions(){
+  const {data,error}=await sb.from('sessions')
+    .select('uuid,device_id,profile_id,exercise,score,errors,recorded_at,reps,duration_s')
+    .order('recorded_at',{ascending:false}).limit(5000);
+  if(error) throw error;
+  return (data||[]).map(mapRow).sort((a,b)=>a.sortMs-b.sortMs);
+}
+let HAS_ACCT=new Set();
+async function fetchStudents(){
+  const {data,error}=await sb.from('students').select('profile_id,name,user_id');
+  if(error) throw error;
+  const map={};HAS_ACCT=new Set();(data||[]).forEach(r=>{map[r.profile_id]=r.name; if(r.user_id) HAS_ACCT.add(r.profile_id)});
+  return map;
+}
+/* Lệnh đã gửi xuống máy PoseAI — để giáo viên biết lệnh sửa/xoá đã chạy chưa.
+   Bảng commands không có thì fetchCommands ném lỗi — nơi gọi luôn .catch() về rỗng
+   nên dashboard vẫn chạy được trên Supabase project chưa tạo bảng này. */
+async function fetchCommands(){
+  const {data,error}=await sb.from('commands')
+    .select('id,type,target,payload,created_at,applied_at,result')
+    .order('created_at',{ascending:false}).limit(12);
+  if(error) throw error;
+  return data||[];
+}
+/* Ghi lệnh vào public.commands để app.py trên Pi đọc và áp dụng ở lần đồng bộ tới.
+   Chỉ GHI lệnh — không throw ra ngoài UI chính, nơi gọi tự quyết định báo lỗi kiểu gì
+   (thường là: đã đổi trên web rồi, nhưng chưa chắc gửi được lệnh xuống máy). */
+async function sendCmd(type,target,payload){
+  const {data:ures}=await sb.auth.getUser();
+  const {error}=await sb.from('commands').insert({
+    type,target,payload:payload==null?null:String(payload),device_id:DEVICE_ID,
+    created_by:(ures&&ures.user)?ures.user.email:null
+  });
+  if(error) throw error;
+}
+
+/* ===== Thêm / xoá / đổi tên học sinh, xoá buổi tập — ghi vào Supabase rồi gửi thêm
+   lệnh vào bảng commands để máy PoseAI (app.py) tự đồng bộ xuống dữ liệu cục bộ ở lần
+   quét tiếp theo (tối đa vài phút, tuỳ chu kỳ polling trên Pi). Nếu gửi lệnh thất bại
+   (mất mạng, bảng commands chưa có RLS cho phép insert…) thì dữ liệu trên web vẫn đã
+   đổi đúng — chỉ báo thêm cho giáo viên biết là máy có thể chưa nhận được lệnh. ===== */
+function newPid(){
+  const used=new Set(DATA.profiles.map(p=>p.id).concat(Object.keys(NAMES)));
+  const H='0123456789ABCDEF';
+  for(let k=0;k<800;k++){
+    let id='HS';
+    for(let i=0;i<6;i++) id+=H[Math.floor(Math.random()*16)];
+    if(!used.has(id)) return id;
+  }
+  return 'HS'+String(Date.now()).slice(-6);
+}
+/* QUAN TRỌNG: .delete()/.insert() KHÔNG kèm .select() có thể "thành công" giả —
+   nếu RLS chặn, Supabase trả về error:null nhưng 0 dòng thực sự bị đổi (silent fail).
+   Phải kèm .select() rồi kiểm tra data trả về có rỗng không mới biết chắc đã xoá/thêm thật. */
+async function delSession(uuid){
+  if(!adminOnly()) return;
+  const ok=await openConfirm({title:'Xoá buổi tập này?',body:'Buổi tập sẽ được xoá ngay trên hệ thống, và xoá trên máy PoseAI ở lần đồng bộ tới.',okText:'Xoá',danger:true});
+  if(!ok) return;
+  const {data,error}=await sb.from('sessions').delete().eq('uuid',uuid).select();
+  if(error){ toast('Không xoá được: '+error.message,'error'); return }
+  if(!data||!data.length){ toast('Không xoá được — tài khoản của bạn có thể chưa được cấp quyền xoá.','error'); return }
+  try{ await sendCmd('delete_session',uuid) }
+  catch(e){ toast('Đã xoá trên hệ thống, nhưng chưa gửi được lệnh xuống máy PoseAI.','warn') }
+  toast('Đã xoá buổi tập.','ok');
+  await refreshData();
+}
+/* ===== Cấp tài khoản app cho học sinh (Edge Function create-student-account, chạy bằng khoá service phía server).
+   Tên đăng nhập = mã HS; mật khẩu tạm sinh ngẫu nhiên, chỉ hiện MỘT lần. ===== */
+/* Hỏi thẳng cloud học sinh đã có tài khoản chưa — không dựa vào HAS_ACCT (có thể cũ sau lần làm mới nền). */
+async function hasAccountNow(pid){
+  const {data,error}=await sb.from('students').select('user_id').eq('profile_id',pid).maybeSingle();
+  if(error) throw error;
+  return !!(data&&data.user_id);
+}
+async function issueAccount(pid){
+  if(!adminOnly()) return;
+  let has;
+  try{ has=await hasAccountNow(pid) }catch(e){ toast('Không kiểm tra được trạng thái tài khoản: '+(e.message||e),'error'); return }
+  if(has) HAS_ACCT.add(pid); else HAS_ACCT.delete(pid);
+  const ok=await openConfirm({
+    title:has?'Đặt lại mật khẩu?':'Cấp tài khoản cho học sinh?',
+    body:has?`Tạo mật khẩu tạm mới cho ${plainName(pid)} (${pid}). Mật khẩu cũ sẽ không dùng được nữa.`
+            :`Tạo tài khoản đăng nhập app cho ${plainName(pid)}. Tên đăng nhập là mã HS: ${pid}. Mật khẩu tạm chỉ hiện một lần.`,
+    okText:has?'Đặt lại':'Cấp tài khoản'});
+  if(!ok) return;
+  const {data,error}=await sb.functions.invoke('create-student-account',{body:{profile_id:pid,mode:has?'reset':'create'}});
+  if(error){
+    let msg=error.message;
+    try{ const j=await error.context.json(); if(j&&j.error) msg=j.error }catch(e){}
+    toast('Không cấp được: '+msg,'error'); return;
+  }
+  if(!data||!data.password){ toast('Không nhận được mật khẩu từ hệ thống.','error'); return }
+  HAS_ACCT.add(pid);
+  rerender();
+  await openConfirm({title:'Đã '+(has?'đặt lại mật khẩu':'cấp tài khoản'),
+    body:`Học sinh: ${plainName(pid)}\nTên đăng nhập: ${data.username}\nMật khẩu tạm: ${data.password}\n\nGhi lại ngay, mật khẩu chỉ hiện một lần. Học sinh sẽ được yêu cầu đổi mật khẩu khi đăng nhập.`,
+    okText:'Đã ghi lại',cancelText:null});
+}
+/* Xoá tài khoản đăng nhập do trường cấp (Edge Function, chế độ delete) TRƯỚC khi xoá dòng học sinh,
+   vì hàm cần dòng đó để biết user_id. Tài khoản email thật không bị xoá. Lỗi thì chỉ cảnh báo, vẫn xoá học sinh. */
+async function dropAccount(pid){
+  try{ if(!(await hasAccountNow(pid))) return }catch(e){ toast('Không kiểm tra được tài khoản đăng nhập của '+pid+'.','warn'); return }
+  try{
+    const {error}=await sb.functions.invoke('create-student-account',{body:{profile_id:pid,mode:'delete'}});
+    if(error) throw error;
+    HAS_ACCT.delete(pid);
+  }catch(e){ toast('Chưa xoá được tài khoản đăng nhập của '+pid+'. Học sinh vẫn được xoá.','warn') }
+}
+async function delStudent(pid){
+  if(!adminOnly()) return;
+  const ok=await openConfirm({title:'Xoá học sinh này?',body:`Xoá ${plainName(pid)} (${pid}) sẽ xoá cả hồ sơ và TẤT CẢ buổi tập của em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
+  if(!ok) return;
+  await dropAccount(pid);
+  const a=await sb.from('sessions').delete().eq('profile_id',pid).select();
+  const b=await sb.from('students').delete().eq('profile_id',pid).select();
+  if(a.error||b.error){ toast('Không xoá được: '+((a.error||b.error).message),'error'); return }
+  if(!b.data||!b.data.length){ toast('Không xoá được — tài khoản của bạn có thể chưa được cấp quyền xoá.','error'); return }
+  try{ await sendCmd('delete_profile',pid) }
+  catch(e){ toast('Đã xoá trên hệ thống, nhưng chưa gửi được lệnh xuống máy PoseAI.','warn') }
+  toast('Đã xoá học sinh.','ok');
+  if(state.student===pid) location.hash='hoc-sinh';
+  await refreshData();
+}
+/* Xoá nhiều buổi tập / nhiều học sinh cùng lúc (chọn hàng loạt) */
+async function bulkDeleteSessions(ids){
+  if(!adminOnly()) return;
+  if(!ids.length) return;
+  const ok=await openConfirm({title:'Xoá các buổi tập đã chọn?',body:`Xoá ${ids.length} buổi tập trên hệ thống, và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
+  if(!ok) return;
+  const {data,error}=await sb.from('sessions').delete().in('uuid',ids).select();
+  if(error){ toast('Không xoá được: '+error.message,'error'); return }
+  const n=data?data.length:0;
+  toast(n<ids.length?`Chỉ xoá được ${n}/${ids.length} buổi tập — có thể thiếu quyền cho một số dòng.`:`Đã xoá ${n} buổi tập.`, n<ids.length?'warn':'ok');
+  for(const id of ids){ try{ await sendCmd('delete_session',id) }catch(e){} }
+  state.selSe.clear();
+  await refreshData();
+}
+async function bulkDeleteStudents(ids){
+  if(!adminOnly()) return;
+  if(!ids.length) return;
+  const ok=await openConfirm({title:'Xoá các học sinh đã chọn?',body:`Xoá ${ids.length} học sinh và TẤT CẢ buổi tập của các em, trên hệ thống và trên máy PoseAI ở lần đồng bộ tới.`,okText:'Xoá',danger:true});
+  if(!ok) return;
+  for(const id of ids) await dropAccount(id);
+  const a=await sb.from('sessions').delete().in('profile_id',ids).select();
+  const b=await sb.from('students').delete().in('profile_id',ids).select();
+  if(a.error||b.error){ toast('Không xoá được: '+((a.error||b.error).message),'error'); return }
+  const n=b.data?b.data.length:0;
+  toast(n<ids.length?`Chỉ xoá được ${n}/${ids.length} học sinh — có thể thiếu quyền cho một số dòng.`:`Đã xoá ${n} học sinh.`, n<ids.length?'warn':'ok');
+  for(const id of ids){ try{ await sendCmd('delete_profile',id) }catch(e){} }
+  if(ids.includes(state.student)) state.student=null;
+  state.selStu.clear();
+  await refreshData();
+}
+
+let S=[], CMDS=[], DATA={profiles:[]}, END=0, NEW_IDS=new Set(), lastSync=null, liveOn=false;
+let TEACHER_NAME='', netOffline=false;
+
+/* ===== Vai trò của tài khoản đang đăng nhập, lấy từ hàm my_roles() trên Supabase.
+   staff là mảng {org_id, role}; athlete và children dành cho học sinh / phụ huynh.
+   Web quản lý chỉ dành cho staff — học sinh và phụ huynh dùng app điện thoại. ===== */
+let ROLES={staff:[],athlete:null,children:[]};
+const myRoleSet=()=>new Set((ROLES.staff||[]).map(r=>r&&r.role).filter(Boolean));
+const isAdmin=()=>myRoleSet().has('admin');
+/* Chi tai khoan nha truong (admin) duoc cap tai khoan va xoa du lieu. RLS tren
+   Supabase da chan san (xoa chi cho admin), nhung PHAI an nut o UI nua: neu khong,
+   giao vien bam vao roi nhan loi "thieu quyen" — vua kho hieu vua de tuong la loi
+   cua trang. Guard duoi day la lop thu hai, phong khi nut lot ra o cho nao khac. */
+function adminOnly(){
+  if(isAdmin()) return true;
+  toast('Chỉ tài khoản nhà trường mới làm được việc này.','warn');
+  return false;
+}
+const isStaff=()=>myRoleSet().size>0;
+function roleLabel(){
+  const r=myRoleSet();
+  if(r.has('admin')) return 'Nhà trường';
+  if(r.has('teacher')) return 'Giáo viên';
+  if(r.has('pt')) return 'Huấn luyện viên';
+  return 'Không có quyền';
+}
+async function fetchRoles(){
+  const {data,error}=await sb.rpc('my_roles');
+  if(error) throw error;
+  const r=data||{};
+  return {staff:Array.isArray(r.staff)?r.staff:[],athlete:r.athlete||null,children:Array.isArray(r.children)?r.children:[]};
+}
+const state={view:'tong-quan',range:14,ex:'all',student:null,fEx:'all',fSt:'all',qStu:'',qSe:'',
+  sortStu:{col:'n',dir:-1}, sortSe:{col:'sortMs',dir:-1}, pageSe:1,
+  useCustom:false, custom:{from:null,to:null}, editId:null,
+  selStu:new Set(), selSe:new Set()};
+let rerender=()=>{};
+function greeting(){
+  const h=new Date().getHours();
+  const part=h<11?'sáng':h<13?'trưa':h<18?'chiều':'tối';
+  return `Chào buổi ${part}${TEACHER_NAME?', '+esc(TEACHER_NAME):''}!`;
+}
+
+function rebuildProfiles(){
+  /* Gộp cả hồ sơ CHƯA có buổi tập nào (lấy từ bảng students) chứ không chỉ lấy từ
+     danh sách buổi tập — nếu không, học sinh mới thêm hoặc em chưa tập buổi nào
+     sẽ không xuất hiện ở tab Học sinh. */
+  DATA.profiles=[...new Set(S.map(s=>s.pid).concat(Object.keys(NAMES)))].sort().map(id=>({id}));
+  END=S.reduce((m,s)=>s.ms>m?s.ms:m,0);
+}
+function scope(){
+  let from,to;
+  if(state.useCustom&&state.custom.from&&state.custom.to){
+    from=Date.parse(state.custom.from+'T00:00:00Z');
+    to=Date.parse(state.custom.to+'T23:59:59Z');
+  }else if(state.range==='all'){
+    from=S.reduce((m,s)=>s.ms<m?s.ms:m,END||Date.now()); to=END;
+  }else{
+    from=END-(state.range-1)*DAY; to=END;
+  }
+  const span=to-from, prevFrom=from-span-DAY, prevTo=from-DAY;
+  const okEx=s=>state.ex==='all'||s.ex===state.ex;
+  return {from,to,cur:S.filter(s=>s.ms>=from&&s.ms<=to&&okEx(s)),prev:S.filter(s=>s.ms>=prevFrom&&s.ms<=prevTo&&okEx(s))};
+}
+
+/* ===== Biểu đồ ===== */
+function lineChart(pts,id,ref){
+  const w=640,h=230,L=34,R=16,T=16,B=28,iw=w-L-R,ih=h-T-B,n=pts.length;
+  const X=i=>L+(n<=1?iw/2:i*iw/(n-1)), Y=v=>T+ih-v/100*ih;
+  let g='';
+  for(const t of [0,25,50,75,100]) g+=`<line class="grid" x1="${L}" x2="${w-R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L-6}" y="${Y(t)+4}" text-anchor="end">${t}</text>`;
+  const v=pts.map((p,i)=>p.y==null?null:[X(i),Y(p.y),p]).filter(Boolean);
+  if(!v.length) return '<div class="empty">Chưa có buổi tập trong khoảng này.</div>';
+  const d=v.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+  const area=`${d} L${v[v.length-1][0].toFixed(1)} ${T+ih} L${v[0][0].toFixed(1)} ${T+ih} Z`;
+  let refPath='';
+  if(ref&&ref.length){
+    const rv=ref.map((p,i)=>p.y==null?null:[X(i),Y(p.y)]).filter(Boolean);
+    if(rv.length>1) refPath=`<path d="${rv.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#7C93A6" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  }
+  const step=Math.max(1,Math.ceil(n/7));
+  let xl='';pts.forEach((p,i)=>{if(i%step===0||i===n-1)xl+=`<text class="ax" x="${X(i)}" y="${h-8}" text-anchor="middle">${p.x}</text>`});
+  const last=v[v.length-1];
+  const dots=v.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${n>40?2:3}" fill="#080b13" stroke="#1BB4B4" stroke-width="1.5"><title>${q[2].x}: ${fmt(q[2].y)} điểm</title></circle>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Biểu đồ điểm trung bình">
+    <defs><linearGradient id="g${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1BB4B4" stop-opacity=".4"/><stop offset="1" stop-color="#1BB4B4" stop-opacity="0"/></linearGradient></defs>
+    ${g}<path d="${area}" fill="url(#g${id})"/>${refPath}<path d="${d}" fill="none" stroke="#1BB4B4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}
+    <circle cx="${last[0]}" cy="${last[1]}" r="5" fill="#1BB4B4" stroke="var(--text)" stroke-width="2"/>
+    <text x="${Math.min(last[0],w-R-10)}" y="${last[1]-12}" text-anchor="middle" style="fill:#F2FAFA;font:600 13px var(--body)">${fmt(last[2].y)}</text>${xl}</svg>`;
+}
+function spark(vals){
+  if(vals.length<2) return '<span class="sub">—</span>';
+  const w=90,h=24,x=i=>2+i*(w-4)/(vals.length-1),y=v=>h-2-v/100*(h-4);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${vals.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}" fill="none" stroke="#1BB4B4" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${x(vals.length-1)}" cy="${y(vals[vals.length-1])}" r="2.5" fill="#1BB4B4"/></svg>`;
+}
+function hbars(items,max){
+  if(!items.length) return '<div class="empty">Không có dữ liệu.</div>';
+  const m=max||Math.max(...items.map(i=>i.v));
+  return items.map(i=>`<div class="hbar"><span class="nm">${esc(i.l)}</span><span class="track"><i style="width:${(i.v/m*100).toFixed(1)}%;background:${i.c}"></i></span><span class="n">${fmt(i.v,0)}</span></div>`).join('');
+}
+function errAgg(list){
+  const m={};
+  list.forEach(s=>s.errors.forEach(e=>{const o=m[e.name]||(m[e.name]={v:0,ex:s.ex});o.v+=e.count}));
+  return Object.entries(m).map(([l,o])=>({l,v:o.v,c:(EX[o.ex]||{c:'#888'}).c})).sort((a,b)=>b.v-a.v);
+}
+/* Vòng tròn tiến độ */
+function ring(v,label){
+  if(v==null) return `<div class="empty" style="width:130px">Chưa có điểm</div>`;
+  const r=46,c=2*Math.PI*r;
+  const col=v>=80?'#47ce42':v>=60?'#F2B544':'#eb3a3a';
+  return `<svg width="130" height="130" viewBox="0 0 120 120" role="img" aria-label="Điểm trung bình ${fmt(v)}">
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="#ffffff12" stroke-width="10"/>
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-Math.max(0,Math.min(100,v))/100)).toFixed(1)}" transform="rotate(-90 60 60)"/>
+    <text x="60" y="60" text-anchor="middle" style="fill:#F2FAFA;font:600 28px var(--display)">${fmt(v,0)}</text>
+    <text x="60" y="80" text-anchor="middle" style="fill:#7C93A6;font:500 11px var(--body)">${esc(label)}</text></svg>`;
+}
+/* Radar 3 bài tập: dữ liệu học sinh (đặc) + trung bình lớp (nét đứt) */
+function radar(vals,ref){
+  const keys=Object.keys(EX), w=270,h=230,cx=135,cy=112,R=78;
+  const ang=i=>-Math.PI/2+i*2*Math.PI/keys.length;
+  const pt=(i,v)=>[cx+Math.cos(ang(i))*R*(v/100),cy+Math.sin(ang(i))*R*(v/100)];
+  let g='';
+  [33,66,100].forEach(t=>{g+=`<polygon points="${keys.map((k,i)=>pt(i,t).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#ffffff14"/>`});
+  keys.forEach((k,i)=>{const p=pt(i,100);g+=`<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="#ffffff14"/>`});
+  const poly=d=>keys.map((k,i)=>pt(i,d[k]==null?0:d[k]).map(n=>n.toFixed(1)).join(',')).join(' ');
+  const refPoly=ref?`<polygon points="${poly(ref)}" fill="none" stroke="#7C93A6" stroke-width="1.6" stroke-dasharray="5 4"/>`:'';
+  const labels=keys.map((k,i)=>{const p=pt(i,122);return `<text class="ax" x="${p[0].toFixed(1)}" y="${(p[1]+4).toFixed(1)}" text-anchor="middle" style="fill:${EX[k].hex}">${EX[k].n}</text>`}).join('');
+  const dots=keys.map((k,i)=>{const v=vals[k];return v==null?'':`<circle cx="${pt(i,v)[0].toFixed(1)}" cy="${pt(i,v)[1].toFixed(1)}" r="3.5" fill="#1BB4B4"><title>${EX[k].n}: ${fmt(v)} điểm</title></circle>`}).join('');
+  return `<svg class="chart" style="max-width:280px" viewBox="0 0 ${w} ${h}" role="img" aria-label="Biểu đồ radar theo bài tập">
+    ${g}${refPoly}<polygon points="${poly(vals)}" fill="#1BB4B433" stroke="#1BB4B4" stroke-width="2"/>${dots}${labels}</svg>
+    <div class="heatlegend"><span style="color:var(--accent)">━ Học sinh</span><span>┄ Trung bình lớp</span></div>`;
+}
+/* Heatmap lịch tập 12 tuần */
+function heatmap(list){
+  const counts={};
+  list.forEach(s=>{counts[s.day]=(counts[s.day]||0)+1});
+  const base=END||Date.now();
+  const endDow=(new Date(base).getUTCDay()+6)%7;
+  const lastMonday=base-endDow*DAY, firstMonday=lastMonday-11*7*DAY;
+  const max=Math.max(1,...Object.values(counts));
+  let cells='';
+  for(let w=0;w<12;w++)for(let d=0;d<7;d++){
+    const t=firstMonday+(w*7+d)*DAY;
+    const day=new Date(t).toISOString().slice(0,10);
+    const n=counts[day]||0;
+    const a=n?(0.25+0.75*Math.min(1,n/max)):0;
+    cells+=`<i style="background:${n?`rgba(27,180,180,${a.toFixed(2)})`:'#ffffff0d'}" title="${dm(day)}: ${n} buổi"></i>`;
+  }
+  const lg=[0,.25,.5,.75,1].map(a=>`<i style="background:${a?`rgba(27,180,180,${a})`:'#ffffff0d'}"></i>`).join('');
+  return `<div class="heatwrap"><div class="heatdays"><span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span></div>
+    <div class="heat">${cells}</div></div>
+    <div class="heatlegend">Ít ${lg} Nhiều · 12 tuần gần nhất</div>`;
+}
+/* Huy hiệu */
+function badgeCards(cur){
+  const by={};
+  cur.forEach(s=>{(by[s.pid]=by[s.pid]||[]).push(s)});
+  const arr=Object.entries(by).map(([pid,m])=>{
+    m.sort((a,b)=>a.sortMs-b.sortMs);
+    const half=Math.floor(m.length/2);
+    const d=half?avg(m.slice(half))-avg(m.slice(0,half)):null;
+    return {pid,n:m.length,a:avg(m),d};
+  });
+  if(!arr.length) return '';
+  const top=arr.filter(x=>x.n>=2).sort((a,b)=>b.a-a.a)[0];
+  const prog=arr.filter(x=>x.n>=4&&x.d!=null&&x.d>0).sort((a,b)=>b.d-a.d)[0];
+  const busy=arr.slice().sort((a,b)=>b.n-a.n)[0];
+  const icoTrophy='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4H17V9C17 11.5 15.2 13.5 13 13.9V16H15.5A1 1 0 0 1 16.5 17V18H7.5V17A1 1 0 0 1 8.5 16H11V13.9C8.8 13.5 7 11.5 7 9V4Z"/><path d="M5 5H7V9C5.9 9 5 8.1 5 7V5Z"/><path d="M19 5H17V9C18.1 9 19 8.1 19 7V5Z"/><rect x="7" y="18" width="10" height="2" rx="1"/></svg>';
+  const icoTrend='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="16" y="4" width="4" height="17" rx="1"/></svg>';
+  const icoFlame='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C9 6 5 10 5 14a7 7 0 0 0 14 0c0-2.5-1-4.5-2.5-6c.3 2-.7 3.5-2 3c.7-3-.5-6-2.5-9Z"/></svg>';
+  const card=(ico,bg,fg,lbl,who,meta)=>who?`<div class="card badge"><div class="ico" style="background:${bg};color:${fg}">${ico}</div><div><div class="lbl">${lbl}</div><div class="who">${esc(plainName(who))}</div><div class="meta">${meta}</div></div></div>`:'';
+  return `<div class="badges">
+    ${card(icoTrophy,'#F2B54422','var(--mid)','Điểm cao nhất',top&&top.pid,top?`${fmt(top.a)} điểm · ${top.n} buổi`:'')}
+    ${card(icoTrend,'#47ce4222','var(--good)','Tiến bộ nhất',prog&&prog.pid,prog?`+${fmt(prog.d)} điểm so với đầu kỳ`:'')}
+    ${card(icoFlame,'#1BB4B422','var(--accent)','Chăm nhất',busy&&busy.pid,busy?`${busy.n} buổi trong kỳ`:'')}
+  </div>`;
+}
+/* Thanh thao tác khi chọn nhiều dòng (bulk) */
+function bulkBar(kind,count){
+  if(!count) return '';
+  const label=kind==='stu'?'học sinh':'buổi tập';
+  return `<div class="bulkbar"><b>${count}</b> ${label} đã chọn
+    <button type="button" class="btn-outline" data-bulk-csv="${kind}">${icoDownload}Xuất CSV</button>
+    ${isAdmin()?`<button type="button" class="btn-outline danger-outline" data-bulk-del="${kind}">${icoTrash}Xoá đã chọn</button>`:''}
+    <button type="button" class="link-btn" data-bulk-clear="${kind}">Bỏ chọn</button></div>`;
+}
+/* Bảng xếp hạng */
+function rankList(cur){
+  const by={};
+  cur.forEach(s=>{(by[s.pid]=by[s.pid]||[]).push(s)});
+  const arr=Object.entries(by).map(([pid,m])=>({pid,n:m.length,a:avg(m)})).filter(x=>x.n>=1).sort((a,b)=>b.a-a.a).slice(0,6);
+  if(!arr.length) return '<div class="empty">Chưa có dữ liệu.</div>';
+  return `<div class="rank">${arr.map((r,i)=>`<div class="row"><span class="pos">${i+1}</span><span class="nm">${esc(plainName(r.pid))} <span class="code">${esc(r.pid)}</span></span>${pill(Math.round(r.a))}</div>`).join('')}</div>`;
+}
+
+/* ===== Lệnh đã gửi xuống máy PoseAI ===== */
+const CMD_LABEL={
+  create_profile:[icoPlus,'Thêm học sinh','var(--good)'],
+  rename_profile:[icoEdit,'Đổi tên học sinh','var(--accent)'],
+  delete_session:[icoTrash,'Xoá buổi tập','var(--bad)'],
+  delete_profile:[icoTrash,'Xoá học sinh','var(--bad)']
+};
+function cmdList(){
+  if(!CMDS.length) return '';
+  const wait=CMDS.filter(c=>!c.applied_at);
+  const show=wait.length?wait:CMDS.slice(0,4);
+  const rows=show.map(c=>{
+    const L=CMD_LABEL[c.type]||[icoCheck,c.type,'var(--muted)'];
+    const who=c.type==='delete_session'?('Mã buổi '+String(c.target||'').slice(0,8))
+      :(plainName(c.target)+' · '+esc(c.target||''));
+    const extra=(c.type==='rename_profile'&&c.payload)?' → '+esc(String(c.payload)):'';
+    const st=c.applied_at?('Đã áp dụng '+vnParts(c.applied_at).hm):'Đang chờ máy…';
+    return `<div class="cmd ${c.applied_at?'':'wait'}"><span class="ic" style="color:${L[2]}">${L[0]}</span>
+      <span class="t">${esc(L[1])}<br><span>${who}${extra}</span></span>
+      <span class="st">${esc(st)}</span></div>`;
+  }).join('');
+  const hint=wait.length
+    ?`${wait.length} lệnh đang chờ máy PoseAI áp dụng.`
+    :'Không có lệnh nào đang chờ. Dưới đây là các lệnh gần nhất.';
+  return `<section class="card" style="margin-bottom:16px"><h2>Đồng bộ xuống máy PoseAI</h2><p class="hint">${hint}</p><div class="cmds">${rows}</div></section>`;
+}
+
+/* ===== Học sinh cần chú ý ===== */
+function attention(cur){
+  if(!END) return '';
+  const by={};
+  cur.forEach(s=>{(by[s.pid]=by[s.pid]||[]).push(s)});
+  const items=[];
+  DATA.profiles.forEach(p=>{
+    const m=(by[p.id]||[]).slice().sort((a,b)=>a.sortMs-b.sortMs);
+    if(!m.length) return;
+    const days=Math.round((END-m[m.length-1].ms)/DAY);
+    if(days>=7){ items.push({pid:p.id,why:`Chưa tập ${days} ngày`,sev:2}); return }
+    if(m.length>=4){
+      const half=Math.floor(m.length/2);
+      const d=avg(m.slice(half))-avg(m.slice(0,half));
+      if(d<=-5){ items.push({pid:p.id,why:`Điểm giảm ${fmt(Math.abs(d))} so với đầu kỳ`,sev:1}); return }
+    }
+    const a=avg(m);
+    if(a!=null&&a<60) items.push({pid:p.id,why:`Điểm trung bình ${fmt(a)} — dưới 60`,sev:1});
+  });
+  if(!items.length) return '';
+  items.sort((a,b)=>b.sev-a.sev);
+  return `<section class="card" style="margin-bottom:16px"><h2>Cần chú ý</h2><p class="hint">Học sinh nên nhắc tập lại hoặc xem lại tư thế</p>
+  <div class="cmds">${items.slice(0,5).map(i=>`<div class="cmd"><span class="ic" style="color:${i.sev===2?'var(--mid)':'var(--bad)'}">${i.sev===2?icoClock:icoDown}</span>
+    <span class="t">${esc(plainName(i.pid))}<br><span>${esc(i.why)}</span></span>
+    <span class="st"><button type="button" class="btn-outline" data-student="${esc(i.pid)}" style="padding:6px 11px;font-size:12px">Xem</button></span></div>`).join('')}</div></section>`;
+}
+
+const filterBar=()=>`<div class="filters">
+  <div class="seg" role="group" aria-label="Khoảng thời gian">${[7,14,21,30].map(r=>`<button data-range="${r}" aria-pressed="${!state.useCustom&&state.range===r}">${r} ngày</button>`).join('')}<button data-range="all" aria-pressed="${!state.useCustom&&state.range==='all'}">Tất cả</button><button data-range="custom" aria-pressed="${state.useCustom}">Tuỳ chỉnh</button></div>
+  ${state.useCustom?`<div class="daterange"><input type="date" id="dFrom" value="${state.custom.from||''}" max="${state.custom.to||todayStr()}"><span>–</span><input type="date" id="dTo" value="${state.custom.to||''}" min="${state.custom.from||''}" max="${todayStr()}"></div>`:''}
+  <div class="seg" role="group" aria-label="Bài tập"><button data-ex="all" aria-pressed="${state.ex==='all'}">Tất cả</button>${Object.keys(EX).map(k=>`<button data-ex="${k}" aria-pressed="${state.ex===k}">${EX[k].n}</button>`).join('')}</div></div>`;
+const head=(t,sub)=>`<div class="top"><div><h1>${t}</h1><p class="sub">${sub}</p></div>${t==='Buổi tập'?'':filterBar()}</div>`;
+const foot=()=>`<p class="foot">Dữ liệu buổi tập và học sinh hiển thị theo giờ Việt Nam. Màu điểm: ≥80 tốt, 60–79 trung bình, dưới 60 cần cải thiện.</p>`;
+const num=(v,d=0)=>`<span data-count="${v}" data-dec="${d}">0</span>`;
+
+/* ===== Màn hình ===== */
+function viewOverview(){
+  const {from,to,cur,prev}=scope();
+  const a=avg(cur),b=avg(prev);
+  const dl=(a!=null&&b!=null)?(()=>{const d=a-b;return `<span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${fmt(Math.abs(d))}</span> so với kỳ trước`})():'Chưa có kỳ trước để so sánh';
+  const active=new Set(cur.map(s=>s.pid)).size;
+  const errs=errAgg(cur);
+  /* Khoảng quá dài (vd. "Tất cả") thì gộp theo tuần cho biểu đồ đỡ rối */
+  const byWeek=(to-from)/DAY>45;
+  const pts=[];
+  if(byWeek){
+    for(let t=from;t<=to;t+=7*DAY){
+      const e=Math.min(to,t+6*DAY);
+      pts.push({x:dm(new Date(t).toISOString().slice(0,10)),y:avg(cur.filter(s=>s.ms>=t&&s.ms<=e))});
+    }
+  }else{
+    for(let t=from;t<=to;t+=DAY){const day=new Date(t).toISOString().slice(0,10);pts.push({x:dm(day),y:avg(cur.filter(s=>s.day===day))})}
+  }
+  const byEx=Object.keys(EX).map(k=>({l:EX[k].n,v:cur.filter(s=>s.ex===k).length,c:EX[k].c}));
+  const recent=cur.slice().sort((x,y)=>y.sortMs-x.sortMs).slice(0,8);
+  const heatList=S.filter(s=>state.ex==='all'||s.ex===state.ex);
+  const totDur=sumDur(cur);
+  const subTxt=state.useCustom&&state.custom.from&&state.custom.to
+    ? `Từ ${dm(state.custom.from)} đến ${dm(state.custom.to)}`
+    : state.range==='all'
+    ? `Toàn bộ dữ liệu, đến ${END?dm(new Date(END).toISOString().slice(0,10)):'—'}`
+    : `${state.range} ngày gần nhất, đến ${END?dm(new Date(END).toISOString().slice(0,10)):'—'}`;
+  return `<p class="greeting">${greeting()}</p>`+head('Tổng quan',subTxt)+`
+  <div class="kpis">
+    <div class="card kpi"><div class="lbl">Số buổi tập</div><div class="val">${num(cur.length)}</div><div class="dl">${prev.length} buổi ở kỳ trước</div></div>
+    <div class="card kpi"><div class="lbl">Điểm trung bình</div><div class="val">${a==null?'—':num(a,1)}<small> /100</small></div><div class="dl">${dl}</div></div>
+    <div class="card kpi"><div class="lbl">Học sinh hoạt động</div><div class="val">${num(active)}<small> /${DATA.profiles.length}</small></div><div class="dl">Có ít nhất một buổi trong kỳ</div></div>
+    <div class="card kpi"><div class="lbl">Tổng thời lượng tập</div><div class="val">${totDur==null?'—':num(totDur/60,0)}<small> phút</small></div><div class="dl">${totDur==null?'Buổi tập cũ chưa ghi thời lượng':`${cur.filter(s=>s.dur!=null).length} buổi có số liệu`}</div></div>
+    <div class="card kpi"><div class="lbl">Lỗi gặp nhiều nhất</div><div class="val" style="font-size:17px;line-height:1.35;margin-top:10px">${errs.length?esc(errs[0].l):'Không có'}</div><div class="dl">${errs.length?fmt(errs[0].v,0)+' lần ghi nhận':''}</div></div>
+  </div>
+  <div class="grid2">
+    <section class="card"><h2>Điểm trung bình theo ${byWeek?'tuần':'ngày'}</h2><p class="hint">${byWeek?'Khoảng dài nên gộp theo tuần cho dễ đọc':'Trung bình điểm các buổi trong ngày'}</p>${lineChart(pts,'ov')}</section>
+    <section class="card"><h2>Số buổi theo bài tập</h2><p class="hint">Trong khoảng đã chọn</p>${hbars(byEx)}</section>
+  </div>
+  ${attention(cur)}
+  ${cmdList()}
+  ${badgeCards(cur)}
+  <div class="grid3">
+    <section class="card"><h2>Lịch tập của lớp</h2><p class="hint">Càng đậm càng nhiều buổi tập · 12 tuần</p>${heatmap(heatList)}</section>
+    <section class="card"><h2>Bảng xếp hạng</h2><p class="hint">Theo điểm trung bình trong kỳ</p>${rankList(cur)}</section>
+    <section class="card"><h2>Lỗi thường gặp</h2><p class="hint">Tổng số lần ghi nhận, màu theo bài tập</p>${hbars(errs.slice(0,6))}</section>
+  </div>
+  <section class="card"><h2>Buổi tập gần đây</h2><p class="hint">Mới nhất ở trên</p>${sessionTable(recent)}</section>`+foot();
+}
+const SE_GETTERS={sortMs:s=>s.sortMs,name:s=>normVN(plainName(s.pid)),pid:s=>s.pid,ex:s=>EX[s.ex]?EX[s.ex].n:s.ex,score:s=>s.score,reps:s=>s.reps,dur:s=>s.dur};
+function sessionTable(list,opts){
+  opts=opts||{};
+  if(!list.length) return '<div class="empty">Chưa có buổi tập.</div>';
+  const cols=[['Thời gian','sortMs'],['Học sinh','name'],['Mã HS','pid'],['Bài tập','ex'],['Điểm','score'],['Rep','reps'],['Thời lượng','dur'],['Lỗi chính',null]];
+  const selHead=opts.selectable?`<th class="sel-cell"><input type="checkbox" id="selAllSe" data-ids="${list.map(s=>esc(s.id)).join(',')}" ${list.length&&list.every(s=>state.selSe.has(s.id))?'checked':''}></th>`:'';
+  const thead=selHead+cols.map(([label,key])=>opts.sortable&&key?sortTh(label,key,opts.sortState):`<th>${esc(label)}</th>`).join('')+(opts.actions?'<th></th>':'');
+  const rows=list.map(s=>`<tr class="${NEW_IDS.has(s.id)?'flash':''}">${opts.selectable?`<td class="sel-cell"><input type="checkbox" data-sel-se="${esc(s.id)}" ${state.selSe.has(s.id)?'checked':''}></td>`:''}<td>${dm(s.day)} ${s.hm}</td><td>${stuName(s.pid)}</td><td class="code">${esc(s.pid)}</td><td>${exTag(s.ex)}</td><td>${pill(s.score)}</td><td>${s.reps==null?'—':s.reps}</td><td>${dur(s.dur)}</td><td>${esc(topErr(s))}</td>${opts.actions?`<td><button class="name-edit-btn" data-ses-info="${esc(s.id)}" title="Xem chi tiết buổi tập">${icoInfo}</button>${isAdmin()?`<button class="name-edit-btn danger" data-del-session="${esc(s.id)}" title="Xoá buổi tập">${icoTrash}</button>`:''}</td>`:''}</tr>`).join('');
+  let pager='';
+  if(opts.pager){
+    const {page,totalPages}=opts.pager;
+    pager=`<div class="pager"><span>Trang ${page}/${totalPages}</span><button data-page="prev" ${page<=1?'disabled':''}>${icoChevL}</button><button data-page="next" ${page>=totalPages?'disabled':''}>${icoChevR}</button></div>`;
+  }
+  return `<div class="tw"><table><thead><tr>${thead}</tr></thead><tbody>${rows}</tbody></table></div>${pager}`;
+}
+/* Chi tiết một buổi tập (mở trong modal dùng chung #sessionModal) */
+function sessionDetailHTML(id){
+  const s=S.find(x=>x.id===id);
+  if(!s) return '<p class="sub">Không tìm thấy buổi tập này.</p>';
+  const errs=allErrs(s);
+  return `<h3>${stuName(s.pid)}</h3>
+    <p class="sub">Mã HS <span class="code">${esc(s.pid)}</span> · ${dm(s.day)} ${s.hm}</p>
+    <dl><dt>Bài tập</dt><dd>${exTag(s.ex)}</dd>
+      <dt>Điểm</dt><dd>${pill(s.score)}</dd>
+      <dt>Số rep</dt><dd>${s.reps==null?'—':s.reps}</dd>
+      <dt>Thời lượng</dt><dd>${dur(s.dur)}</dd></dl>
+    <h3 style="font-size:14px;margin:18px 0 10px">Lỗi ghi nhận trong buổi</h3>
+    ${errs.length?hbars(errs.map(e=>({l:e.name,v:e.count,c:(EX[s.ex]||{c:'#888'}).c}))):'<div class="empty" style="padding:8px 0">Không có lỗi nào.</div>'}`;
+}
+const STU_GETTERS={name:r=>normVN(plainName(r.id)),id:r=>r.id,n:r=>r.n,a:r=>r.a==null?-1:r.a,last:r=>r.last?r.last.sortMs:-1};
+function studentRows(cur){
+  let rows=DATA.profiles.map(p=>{
+    const m=cur.filter(s=>s.pid===p.id).sort((x,y)=>x.sortMs-y.sortMs);
+    return {id:p.id,m,n:m.length,a:avg(m),last:m.length?m[m.length-1]:null};
+  });
+  rows=applySort(rows,state.sortStu,STU_GETTERS);
+  const q=normVN(state.qStu);
+  if(q) rows=rows.filter(r=>normVN(plainName(r.id)).includes(q)||normVN(r.id).includes(q));
+  return rows;
+}
+function sessionList(){
+  let list=S.filter(s=>(state.fEx==='all'||s.ex===state.fEx)&&(state.fSt==='all'||s.pid===state.fSt));
+  const q=normVN(state.qSe);
+  if(q) list=list.filter(s=>normVN(plainName(s.pid)).includes(q)||normVN(s.pid).includes(q)||normVN(topErr(s)).includes(q)||normVN(EX[s.ex]?EX[s.ex].n:'').includes(q));
+  return applySort(list,state.sortSe,SE_GETTERS);
+}
+function viewStudents(){
+  const {cur}=scope();
+  let rows=studentRows(cur);
+  const allStuIds=new Set(DATA.profiles.map(p=>p.id));
+  [...state.selStu].forEach(id=>{ if(!allStuIds.has(id)) state.selStu.delete(id) });
+  let detail='';
+  if(state.student){
+    const r=rows.find(x=>x.id===state.student);
+    if(r){
+      const errs=errAgg(r.m);
+      const byExS={},byExC={};
+      Object.keys(EX).forEach(k=>{
+        byExS[k]=avg(r.m.filter(s=>s.ex===k));
+        byExC[k]=avg(cur.filter(s=>s.ex===k));
+      });
+      const refLine=r.m.map(s=>({x:dm(s.day),y:avg(cur.filter(c=>c.day===s.day))}));
+      detail=`<section class="card detail"><h2>${stuName(r.id)}</h2><p class="hint">Mã HS: <span class="code">${esc(r.id)}</span> · Tiến bộ qua từng buổi trong khoảng đã chọn</p>
+      <div class="ringwrap">
+        <div>${ring(r.a,'điểm TB')}</div>
+        <div style="flex:1;min-width:240px">${radar(byExS,byExC)}</div>
+      </div>
+      <div class="stats"><div><b>${r.n}</b><span>buổi tập</span></div><div><b>${r.a==null?'—':fmt(r.a)}</b><span>điểm trung bình</span></div><div><b>${r.n?Math.max(...r.m.map(s=>s.score)):'—'}</b><span>điểm cao nhất</span></div><div><b>${sumDur(r.m)==null?'—':fmt(sumDur(r.m)/60,0)+'p'}</b><span>tổng thời lượng</span></div><div><b>${avgReps(r.m)==null?'—':fmt(avgReps(r.m),1)}</b><span>rep trung bình/buổi</span></div><div><b>${r.last?dm(r.last.day):'—'}</b><span>buổi gần nhất</span></div></div>
+      ${lineChart(r.m.map(s=>({x:dm(s.day),y:s.score})),'st',refLine)}
+      <div class="heatlegend"><span style="color:var(--accent)">━ Học sinh</span><span>┄ Trung bình lớp cùng ngày</span></div>
+      <h3 style="font-size:14px;margin:16px 0 10px">Lỗi hay gặp</h3>${hbars(errs.slice(0,5))}
+      <div class="print-hide" style="display:flex;gap:10px;margin-top:18px"><button type="button" class="btn-outline" data-print>${icoPrint}In báo cáo</button>${S.some(s=>s.pid===r.id)?`<button type="button" class="btn-outline" data-csv-student="${esc(r.id)}">${icoDownload}Xuất CSV học sinh này</button>`:''}</div></section>`;
+    }
+  }
+  const selAllHead=`<th class="sel-cell"><input type="checkbox" id="selAllStu" data-ids="${rows.map(r=>esc(r.id)).join(',')}" ${rows.length&&rows.every(r=>state.selStu.has(r.id))?'checked':''}></th>`;
+  const theadStu=selAllHead+`${sortTh('Học sinh','name',state.sortStu)}<th></th>${sortTh('Mã HS','id',state.sortStu)}${sortTh('Số buổi','n',state.sortStu)}${sortTh('Điểm TB','a',state.sortStu)}<th>Xu hướng</th>${sortTh('Buổi gần nhất','last',state.sortStu)}`;
+  const nameCell=r=>state.editId===r.id
+    ? `<div class="name-edit-row"><input type="text" id="editNameInput" value="${esc(plainName(r.id))}" maxlength="60"><button class="name-edit-btn" data-save-name="${esc(r.id)}" title="Lưu">${icoCheck}</button><button class="name-edit-btn" data-cancel-name title="Huỷ">${icoX}</button></div>`
+    : `<b>${stuName(r.id)}</b>${HAS_ACCT.has(r.id)?'<span style="margin-left:8px;font-size:11px;color:var(--muted)">có tài khoản</span>':''}`;
+  const actCell=r=>state.editId===r.id?'':`<button class="name-edit-btn" data-edit-name="${esc(r.id)}" title="Sửa tên">${icoEdit}</button>`+(isAdmin()?`<button class="name-edit-btn" data-issue-acct="${esc(r.id)}" title="${HAS_ACCT.has(r.id)?'Đặt lại mật khẩu':'Cấp tài khoản'}">${icoKey}</button><button class="name-edit-btn danger" data-del-student="${esc(r.id)}" title="Xoá học sinh">${icoTrash}</button>`:'');
+  return head('Học sinh',`${DATA.profiles.length} học sinh, ${rows.filter(r=>r.n).length} em có buổi tập trong kỳ. Chọn một dòng để xem chi tiết, bấm biểu tượng bút để sửa tên.`)+`
+  <section class="card"><div class="filters" style="margin-bottom:14px">${searchBox('qStu','Tìm theo tên hoặc mã HS…',state.qStu)}<button type="button" id="btnExportStu" class="btn-outline">${icoDownload}Xuất CSV</button><button type="button" id="btnAddStudent" class="btn-outline">${icoPlus}Thêm học sinh</button></div>
+  <div id="stuSaveErr" class="field-msg bad"></div>
+  ${bulkBar('stu',state.selStu.size)}
+  ${rows.length?`<div class="tw"><table><thead><tr>${theadStu}</tr></thead><tbody>${rows.map(r=>`<tr data-student="${r.id}" class="${state.student===r.id?'sel':''}" tabindex="0"><td class="sel-cell"><input type="checkbox" data-sel-stu="${esc(r.id)}" ${state.selStu.has(r.id)?'checked':''}></td><td>${nameCell(r)}</td><td style="text-align:right">${actCell(r)}</td><td class="code">${esc(r.id)}</td><td>${r.n}</td><td>${r.a==null?'—':pill(Math.round(r.a))}</td><td>${spark(r.m.slice(-8).map(s=>s.score))}</td><td>${r.last?dm(r.last.day)+' '+r.last.hm:'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Không tìm thấy học sinh phù hợp.</div>'}</section>${detail}`+foot();
+}
+/* ===== Hộp chọn học sinh gõ tìm được — thay cho <select> cuộn dài khi lớp nhiều học sinh ===== */
+function studentCombo(){
+  const cnt={};
+  S.forEach(s=>{cnt[s.pid]=(cnt[s.pid]||0)+1});
+  const cur=state.fSt==='all'?'Tất cả học sinh':plainName(state.fSt);
+  const rows=[`<button type="button" role="option" data-pick="all" data-always aria-selected="${state.fSt==='all'}" data-search=""><span>Tất cả học sinh</span><span class="n">${S.length} buổi</span></button>`]
+    .concat(DATA.profiles.map(p=>`<button type="button" role="option" data-pick="${esc(p.id)}" aria-selected="${state.fSt===p.id}" data-search="${esc(normVN(plainName(p.id)+' '+p.id))}"><span>${stuName(p.id)} <span class="code">${esc(p.id)}</span></span><span class="n">${cnt[p.id]||0} buổi</span></button>`));
+  return `<div class="combo">
+    <button class="cbbtn" type="button" data-combo-open aria-expanded="false" aria-haspopup="listbox"><span class="cur">${esc(cur)}</span>${icoCaret}</button>
+    <div class="cbpop" hidden>
+      ${searchBox('cbq','Gõ tên hoặc mã HS…','')}
+      <div class="cblist" role="listbox">${rows.join('')}</div>
+      <div class="cbempty" hidden>Không tìm thấy học sinh nào.</div>
+      <div class="cbhint">Gõ không dấu vẫn tìm được · Enter chọn kết quả đầu</div>
+    </div></div>`;
+}
+function comboEls(){
+  const c=document.querySelector('.combo');
+  return c?{c,btn:c.querySelector('.cbbtn'),pop:c.querySelector('.cbpop'),q:c.querySelector('#cbq'),
+            list:c.querySelector('.cblist'),empty:c.querySelector('.cbempty')}:null;
+}
+function comboFilter(){
+  const e=comboEls(); if(!e) return;
+  const q=normVN(e.q.value).trim();
+  let n=0;
+  e.list.querySelectorAll('button').forEach(b=>{
+    const keep=b.hasAttribute('data-always')||!q||b.dataset.search.includes(q);
+    b.hidden=!keep;
+    if(keep&&!b.hasAttribute('data-always')) n++;
+  });
+  e.empty.hidden=!(q&&n===0);
+}
+function setCombo(open){
+  const e=comboEls(); if(!e) return;
+  e.pop.hidden=!open;
+  e.btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open){ e.q.value=''; comboFilter(); e.q.focus() }
+}
+const SE_PAGE_SIZE=50;
+function viewSessions(){
+  const allSeIds=new Set(S.map(s=>s.id));
+  [...state.selSe].forEach(id=>{ if(!allSeIds.has(id)) state.selSe.delete(id) });
+  let list=sessionList();
+  const total=list.length;
+  const totalPages=Math.max(1,Math.ceil(total/SE_PAGE_SIZE));
+  if(state.pageSe>totalPages) state.pageSe=totalPages;
+  if(state.pageSe<1) state.pageSe=1;
+  const pageList=list.slice((state.pageSe-1)*SE_PAGE_SIZE,state.pageSe*SE_PAGE_SIZE);
+  return head('Buổi tập',`${total} buổi khớp bộ lọc`)+`
+  <section class="card"><div class="filters" style="margin-bottom:14px">
+    <label>Bài tập <select id="fEx"><option value="all">Tất cả</option>${Object.keys(EX).map(k=>`<option value="${k}" ${state.fEx===k?'selected':''}>${EX[k].n}</option>`).join('')}</select></label>
+    <div class="cbwrap">Học sinh ${studentCombo()}</div>
+    ${searchBox('qSe','Tìm theo tên, mã HS, lỗi…',state.qSe)}
+    <button type="button" id="btnExportSe" class="btn-outline">${icoDownload}Xuất CSV</button></div>
+  ${bulkBar('se',state.selSe.size)}
+  ${sessionTable(pageList,{sortable:true,sortState:state.sortSe,actions:true,selectable:true,pager:total>SE_PAGE_SIZE?{page:state.pageSe,totalPages}:null})}</section>`+foot();
+}
+
+/* ===== Hiệu ứng số chạy ===== */
+function animateCounts(root){
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('[data-count]').forEach(el=>{
+    const target=parseFloat(el.dataset.count); if(isNaN(target)) return;
+    const dec=+(el.dataset.dec||0);
+    if(reduce){el.textContent=fmt(target,dec);return}
+    const t0=performance.now(),dur=650;
+    (function step(t){
+      const k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+      el.textContent=fmt(target*e,dec);
+      if(k<1) requestAnimationFrame(step); else el.textContent=fmt(target,dec);
+    })(t0);
+  });
+}
+
+/* ===== Khung ứng dụng ===== */
+const VIEWS={'tong-quan':viewOverview,'hoc-sinh':viewStudents,'buoi-tap':viewSessions};
+function syncLabel(){
+  const el=document.getElementById('liveNote');
+  if(!el) return;
+  el.parentElement.className='live'+(liveOn?' on':'');
+  el.textContent=(liveOn?'Đang theo dõi trực tiếp':'Tự làm mới mỗi phút')+(lastSync?' · '+lastSync:'');
+}
+function closeAcctDropdown(){
+  const dd=document.getElementById('acctDropdown');
+  if(dd) dd.classList.remove('open');
+}
+
+/* ===== Cài app lên máy (PWA) ===== */
+let deferredInstall=null;
+const isStandalone=()=>(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function updateInstallUI(){
+  const show=!isStandalone()&&(!!deferredInstall||isIOS());
+  document.querySelectorAll('[data-install]').forEach(b=>{b.hidden=!show});
+}
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e; updateInstallUI(); });
+window.addEventListener('appinstalled',()=>{ deferredInstall=null; updateInstallUI(); });
+async function doInstall(){
+  if(deferredInstall){
+    const p=deferredInstall; deferredInstall=null;
+    try{ p.prompt(); await p.userChoice }catch(_){}
+    updateInstallUI();
+    return;
+  }
+  if(isIOS()){
+    openConfirm({title:'Cài PoseAI lên iPhone/iPad',
+      body:'1. Bấm nút Chia sẻ (hình ô vuông có mũi tên lên) ở thanh dưới của Safari.\n2. Kéo xuống chọn "Thêm vào MH chính", rồi bấm Thêm.\n\nNếu không thấy nút Chia sẻ, hãy mở trang này bằng Safari.',
+      okText:'Đã hiểu',cancelText:null});
+  }
+}
+const outer=document.getElementById('root-outer');
+function renderApp(user){
+  const userEmail=user.email;
+  const dispName=(user.user_metadata&&user.user_metadata.full_name)||'';
+  TEACHER_NAME=dispName;
+  const initial=esc((dispName||userEmail||'?').trim().charAt(0).toUpperCase());
+  const navBtns=`<button class="pill-btn" data-view="tong-quan" style="--pc:var(--c-squat)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Tổng quan</span></button>
+    <button class="pill-btn" data-view="hoc-sinh" style="--pc:var(--c-plank)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M9 12.5c-3.5 0-6.5 2.1-6.5 5.3V19h13v-1.2c0-3.2-3-5.3-6.5-5.3Z"/><circle cx="17.5" cy="7.5" r="2.3"/><path d="M17.5 12.2c-.6 0-1.2.07-1.8.2 1.6 1.1 2.6 2.7 2.7 4.6H22v-.8c0-2.4-2-4-4.5-4Z"/></svg><span>Học sinh</span></button>
+    <button class="pill-btn" data-view="buoi-tap" style="--pc:var(--c-pushup)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg><span>Buổi tập</span></button>${isAdmin()?`
+    <a class="pill-btn" href="lop-hoc.html" style="--pc:var(--c-plank);text-decoration:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7h3.2l1.4-2h6.8l1.4 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13.5" r="3.4" fill="#0B1220"/></svg><span>Camera lớp học</span></a>`:''}`;
+  outer.innerHTML=`<div class="app">
+    <header id="topbar">
+      <button class="brand" data-view="tong-quan" aria-label="Về Tổng quan">
+        <img class="brand-mark brand-mark-dark" src="img/logo.svg" alt="">
+        <img class="brand-mark brand-mark-light" src="img/logo-light.svg" alt="">
+        <img class="brand-word brand-word-dark" src="img/logo-text.svg" alt="PoseAI">
+        <img class="brand-word brand-word-light" src="img/logo-text-light.svg" alt="PoseAI">
+      </button>
+      <nav class="pill-wrap top-pill-wrap" aria-label="Điều hướng">
+        <div class="nav-pill">${navBtns}</div>
+      </nav>
+      <div class="top-right">
+        <div class="live"><span class="dot"></span><span id="liveNote">Đang kết nối…</span></div>
+        <div class="lang-slot-top" data-lang-slot></div>
+        <button type="button" id="btnRefresh" class="icon-btn" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">${icoRefresh}</button>
+        <div class="acct-wrap">
+          <button id="avatarBtn" title="Tài khoản" aria-haspopup="true" aria-expanded="false">${initial}</button>
+          <div class="acct-meta">${dispName?`<b data-notr>${esc(dispName)}</b>`:`<b>${esc(roleLabel())}</b>`}<span data-notr>${esc(userEmail)}</span></div>
+          <div id="acctDropdown" role="menu">
+            <div class="acct-user"><span class="nm" id="acctName">${esc(dispName||roleLabel())}</span><span class="em">${esc(userEmail)}</span><span class="em" style="opacity:.75;margin-top:3px">Vai trò: ${esc(roleLabel())}</span></div>
+            <div class="theme-switch" role="group" aria-label="Giao diện">
+              <button class="theme-opt" data-theme="light" title="Sáng" aria-label="Sáng"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/><rect x="11" y="1" width="2" height="4" rx="1"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(45 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(90 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(135 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(180 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(225 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(270 12 12)"/><rect x="11" y="1" width="2" height="4" rx="1" transform="rotate(315 12 12)"/></svg></button>
+              <button class="theme-opt" data-theme="dark" title="Tối" aria-label="Tối"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+              <button class="theme-opt" data-theme="system" title="Theo hệ thống" aria-label="Theo hệ thống"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="9" y="19" width="6" height="2" rx="1"/></svg></button>
+            </div>
+            <button class="dd-item" data-install hidden><svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15">${icoInstall.replace(/<svg[^>]*>|<\/svg>/g,'')}</svg>Cài đặt ứng dụng</button>
+            <button class="dd-item" id="btnSettings"><svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><circle cx="12" cy="12" r="3.5"/><rect x="11" y="2" width="2" height="4" rx="1"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(45 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(90 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(135 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(180 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(225 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(270 12 12)"/><rect x="11" y="2" width="2" height="4" rx="1" transform="rotate(315 12 12)"/></svg>Cài đặt tài khoản</button>
+            <button class="dd-item" id="btnLogout"><svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M4 4H11V6H6V18H11V20H4Z"/><path d="M9 11V13H16V16L21 12L16 8V11Z"/></svg>Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div id="offlineBanner" class="offline-banner hidden"><span style="width:16px;height:16px;display:inline-flex;flex:none">${icoAlert}</span>Mất kết nối mạng — dữ liệu đang hiển thị có thể chưa phải mới nhất.<button type="button" id="bannerRetry" class="link-btn">Thử lại</button></div>
+    <nav class="pill-wrap bottom-pill-wrap" aria-label="Điều hướng (di động)">
+      <div class="nav-pill">${navBtns}</div>
+    </nav>
+    <main id="root"></main>
+    <div id="settingsModal" class="modal-overlay hidden" data-email="${esc(userEmail)}" data-name="${esc(dispName)}">
+      <div class="modal-box">
+        <h3>Cài đặt tài khoản</h3>
+        <p class="sub">Tài khoản ${esc(userEmail)}</p>
+        <label for="dispNameInput">Tên hiển thị</label>
+        <input type="text" id="dispNameInput" maxlength="60" placeholder="Ví dụ: Nguyễn Văn A" value="${esc(dispName)}">
+        <div class="field-msg" id="nameMsg"></div>
+        <div class="modal-actions" style="margin-top:4px">
+          <button type="button" class="btn-primary" id="nameSave" style="width:100%">Lưu tên hiển thị</button>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+        <label for="curPw">Mật khẩu hiện tại</label>
+        <input type="password" id="curPw" autocomplete="current-password">
+        <label for="newPw1">Mật khẩu mới</label>
+        <input type="password" id="newPw1" autocomplete="new-password">
+        <label for="newPw2">Nhập lại mật khẩu mới</label>
+        <input type="password" id="newPw2" autocomplete="new-password">
+        <div class="field-msg" id="pwMsg"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="pwCancel">Đóng</button>
+          <button type="button" class="btn-primary" id="pwSave">Lưu mật khẩu</button>
+        </div>
+      </div>
+    </div>
+    <div id="addStuModal" class="modal-overlay hidden">
+      <div class="modal-box">
+        <h3>Thêm học sinh</h3>
+        <p class="sub">Thêm học sinh mới vào hệ thống. Máy PoseAI chưa tự nhận được học sinh này — cần thêm thủ công trên màn hình máy nếu muốn em tập ngay.</p>
+        <label for="adName">Tên học sinh</label>
+        <input type="text" id="adName" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An">
+        <label for="adPid">Mã HS</label>
+        <input type="text" id="adPid" maxlength="12" style="font-family:var(--mono)">
+        <div class="field-msg bad" id="adErr"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="adCancel">Huỷ</button>
+          <button type="button" class="btn-primary" id="adSave">Thêm học sinh</button>
+        </div>
+      </div>
+    </div>
+    <div id="sessionModal" class="modal-overlay hidden">
+      <div class="modal-box wide" id="sessionModalBody"></div>
+    </div>
+  </div>`;
+  Theme.apply(Theme.get());
+  rerender=function(){
+    const parts=location.hash.replace('#','').split('/');
+    const h=parts[0];
+    state.view=VIEWS[h]?h:'tong-quan';
+    state.student=(state.view==='hoc-sinh'&&parts[1])?decodeURIComponent(parts[1]):null;
+    const root=document.getElementById('root');
+    if(!root) return;
+    /* Giữ focus + vị trí con trỏ của ô đang gõ (vd. tìm kiếm) qua lượt render lại,
+       vì innerHTML thay toàn bộ node nên input cũ sẽ mất focus nếu không khôi phục */
+    const act=document.activeElement;
+    const keep=(act&&root.contains(act)&&act.id)?{id:act.id,start:act.selectionStart,end:act.selectionEnd}:null;
+    root.innerHTML=VIEWS[state.view]();
+    document.querySelectorAll('.pill-btn').forEach(b=>b.setAttribute('aria-current',b.dataset.view===state.view?'page':'false'));
+    document.title=(VIEW_TITLES[state.view]||'PoseAI')+' · PoseAI Dashboard';
+    animateCounts(root);
+    syncLabel();
+    if(keep){
+      const el=document.getElementById(keep.id);
+      if(el){ el.focus(); if(typeof keep.start==='number'&&el.setSelectionRange){ try{el.setSelectionRange(keep.start,keep.end)}catch(e){} } }
+    }
+  };
+  rerender();
+  updateInstallUI();
+}
+
+/* ===== Gắn sự kiện — CHỈ MỘT LẦN ở top-level, KHÔNG đặt trong renderApp().
+   renderApp() có thể chạy lại nhiều lần trong cùng 1 tab (vd. đăng xuất rồi đăng nhập lại
+   không tải lại trang) — nếu addEventListener nằm trong đó, mỗi lần gọi sẽ cộng dồn thêm
+   1 listener, khiến các thao tác "đảo chiều" như sort bị xử lý 2 lần → tự triệt tiêu nhau. ===== */
+outer.addEventListener('click',async e=>{
+  /* Bấm vào checkbox chọn dòng không được nổi lên thành chọn/điều hướng cả dòng */
+  if(e.target.matches('input[type=checkbox]')) return;
+  if(e.target.closest('#bannerRetry')){ refreshData(); return }
+  const rfBtn=e.target.closest('#btnRefresh');
+  if(rfBtn){
+    if(rfBtn.disabled) return;
+    rfBtn.disabled=true; rfBtn.classList.add('spin');
+    await refreshData();
+    rfBtn.disabled=false; rfBtn.classList.remove('spin');
+    return;
+  }
+  if(e.target.closest('#btnLogout')){ sb.auth.signOut(); return }
+  if(e.target.closest('[data-install]')){ closeAcctDropdown(); doInstall(); return }
+  if(e.target.closest('#btnSettings')){
+    closeAcctDropdown();
+    const modal=document.getElementById('settingsModal');
+    document.getElementById('nameMsg').textContent=''; document.getElementById('nameMsg').className='field-msg';
+    document.getElementById('dispNameInput').value=modal.dataset.name||'';
+    document.getElementById('pwMsg').textContent='';
+    document.getElementById('pwMsg').className='field-msg';
+    document.getElementById('curPw').value='';
+    document.getElementById('newPw1').value=''; document.getElementById('newPw2').value='';
+    modal.classList.remove('hidden');
+    return;
+  }
+  if(e.target.closest('#pwCancel')||e.target.id==='settingsModal'){
+    document.getElementById('settingsModal').classList.add('hidden');
+    return;
+  }
+  if(e.target.closest('#nameSave')){
+    const btn=document.getElementById('nameSave');
+    const modal=document.getElementById('settingsModal');
+    const inp=document.getElementById('dispNameInput');
+    const name=inp.value.trim();
+    const msg=document.getElementById('nameMsg');
+    btn.disabled=true; btn.textContent='Đang lưu…';
+    sb.auth.updateUser({data:{full_name:name}}).then(({error})=>{
+      btn.disabled=false; btn.textContent='Lưu tên hiển thị';
+      if(error){ msg.textContent=error.message; msg.className='field-msg bad'; return }
+      modal.dataset.name=name;
+      TEACHER_NAME=name;
+      const nm=document.getElementById('acctName'); if(nm) nm.textContent=name||'Giáo viên';
+      const ab=document.getElementById('avatarBtn');
+      if(ab) ab.textContent=(name||modal.dataset.email||'?').trim().charAt(0).toUpperCase();
+      msg.textContent='Đã lưu tên hiển thị!'; msg.className='field-msg ok';
+    });
+    return;
+  }
+  if(e.target.closest('#pwSave')){
+    const btn=document.getElementById('pwSave');
+    const modal=document.getElementById('settingsModal');
+    const p0=document.getElementById('curPw').value;
+    const p1=document.getElementById('newPw1').value, p2=document.getElementById('newPw2').value;
+    const msg=document.getElementById('pwMsg');
+    if(!p0){ msg.textContent='Nhập mật khẩu hiện tại để xác nhận.'; msg.className='field-msg bad'; return }
+    if(p1.length<6){ msg.textContent='Mật khẩu mới cần ít nhất 6 ký tự.'; msg.className='field-msg bad'; return }
+    if(p1!==p2){ msg.textContent='Hai mật khẩu mới không khớp.'; msg.className='field-msg bad'; return }
+    btn.disabled=true; btn.textContent='Đang kiểm tra…';
+    /* Supabase updateUser() không tự đòi mật khẩu cũ — tự xác thực lại bằng
+       signInWithPassword() với mật khẩu hiện tại trước khi cho đổi, để tránh
+       trường hợp máy/trình duyệt bị bỏ quên phiên đăng nhập mà người khác đổi được mật khẩu. */
+    sb.auth.signInWithPassword({email:modal.dataset.email,password:p0}).then(({error:authErr})=>{
+      if(authErr){
+        btn.disabled=false; btn.textContent='Lưu mật khẩu';
+        msg.textContent='Mật khẩu hiện tại không đúng.'; msg.className='field-msg bad';
+        return;
+      }
+      btn.textContent='Đang lưu…';
+      sb.auth.updateUser({password:p1}).then(({error})=>{
+        btn.disabled=false; btn.textContent='Lưu mật khẩu';
+        if(error){ msg.textContent=error.message; msg.className='field-msg bad'; return }
+        msg.textContent='Đã đổi mật khẩu thành công!'; msg.className='field-msg ok';
+        setTimeout(()=>{const m=document.getElementById('settingsModal'); if(m)m.classList.add('hidden')},1200);
+      });
+    });
+    return;
+  }
+  if(e.target.closest('#btnAddStudent')){
+    closeAcctDropdown();
+    document.getElementById('adErr').textContent='';
+    document.getElementById('adName').value='';
+    document.getElementById('adPid').value=newPid();
+    document.getElementById('addStuModal').classList.remove('hidden');
+    document.getElementById('adName').focus();
+    return;
+  }
+  if(e.target.closest('#adCancel')||e.target.id==='addStuModal'){
+    document.getElementById('addStuModal').classList.add('hidden');
+    return;
+  }
+  if(e.target.closest('#adSave')){
+    const btn=document.getElementById('adSave');
+    const errEl=document.getElementById('adErr');
+    const name=document.getElementById('adName').value.trim();
+    const id=document.getElementById('adPid').value.trim().toUpperCase();
+    errEl.textContent='';
+    if(!name){ errEl.textContent='Chưa nhập tên học sinh.'; return }
+    if(!/^[A-Z0-9]{3,12}$/.test(id)){ errEl.textContent='Mã HS chỉ gồm chữ in và số, 3–12 ký tự.'; return }
+    if(NAMES[id]||DATA.profiles.some(p=>p.id===id)){ errEl.textContent='Mã HS này đã có rồi. Đổi mã khác.'; return }
+    btn.disabled=true; btn.textContent='Đang thêm…';
+    sb.from('students').insert({profile_id:id,name}).select().then(async({data,error})=>{
+      btn.disabled=false; btn.textContent='Thêm học sinh';
+      if(error){ errEl.textContent='Không thêm được: '+error.message; return }
+      if(!data||!data.length){ errEl.textContent='Không thêm được — tài khoản của bạn có thể chưa được cấp quyền thêm học sinh.'; return }
+      document.getElementById('addStuModal').classList.add('hidden');
+      let warn=false;
+      try{ await sendCmd('create_profile',id,name) }
+      catch(e){ warn=true }
+      await refreshData();
+      toast(warn?'Đã thêm học sinh, nhưng chưa gửi được lệnh xuống máy PoseAI.':'Đã thêm học sinh.', warn?'warn':'ok');
+    });
+    return;
+  }
+  const issueBtn=e.target.closest('[data-issue-acct]');
+  if(issueBtn){ issueAccount(issueBtn.dataset.issueAcct); return }
+  const delStuBtn=e.target.closest('[data-del-student]');
+  if(delStuBtn){ delStudent(delStuBtn.dataset.delStudent); return }
+  const delSeBtn=e.target.closest('[data-del-session]');
+  if(delSeBtn){ delSession(delSeBtn.dataset.delSession); return }
+  const infoBtn=e.target.closest('[data-ses-info]');
+  if(infoBtn){
+    document.getElementById('sessionModalBody').innerHTML=sessionDetailHTML(infoBtn.dataset.sesInfo);
+    document.getElementById('sessionModal').classList.remove('hidden');
+    return;
+  }
+  if(e.target.id==='sessionModal'){ document.getElementById('sessionModal').classList.add('hidden'); return }
+  const themeBtn=e.target.closest('.theme-opt');
+  if(themeBtn){ Theme.set(themeBtn.dataset.theme); return }
+  if(e.target.closest('[data-combo-open]')){
+    const el=comboEls();
+    setCombo(el?el.pop.hidden:true);
+    return;
+  }
+  const pickBtn=e.target.closest('[data-pick]');
+  if(pickBtn){ state.fSt=pickBtn.dataset.pick; state.pageSe=1; rerender(); return }
+  if(!e.target.closest('.combo')) setCombo(false);
+  if(e.target.closest('#avatarBtn')){
+    const dd=document.getElementById('acctDropdown');
+    const open=dd.classList.toggle('open');
+    document.getElementById('avatarBtn').setAttribute('aria-expanded',open?'true':'false');
+    return;
+  }
+  if(!e.target.closest('#acctDropdown')) closeAcctDropdown();
+
+  /* Sửa tên học sinh — click trong input không được nổi lên thành chọn dòng */
+  if(e.target.closest('.name-edit-row')&&!e.target.closest('[data-save-name]')&&!e.target.closest('[data-cancel-name]')) return;
+  const editBtn=e.target.closest('[data-edit-name]');
+  if(editBtn){
+    state.editId=editBtn.dataset.editName; rerender();
+    const inp=document.getElementById('editNameInput');
+    if(inp){ inp.focus(); inp.select(); }
+    return;
+  }
+  if(e.target.closest('[data-cancel-name]')){ state.editId=null; rerender(); return }
+  const saveBtn=e.target.closest('[data-save-name]');
+  if(saveBtn){
+    const id=saveBtn.dataset.saveName;
+    const inp=document.getElementById('editNameInput');
+    const name=inp?inp.value.trim():'';
+    const errEl=document.getElementById('stuSaveErr');
+    if(!name){ if(errEl) errEl.textContent='Tên không được để trống.'; return }
+    saveBtn.disabled=true;
+    sb.from('students').upsert({profile_id:id,name}).select().then(async({data,error})=>{
+      saveBtn.disabled=false;
+      if(error){ if(errEl) errEl.textContent='Không lưu được — '+error.message; return }
+      if(!data||!data.length){ if(errEl) errEl.textContent='Không lưu được — tài khoản của bạn có thể chưa được cấp quyền sửa.'; return }
+      NAMES[id]=name; state.editId=null; rerender();
+      try{ await sendCmd('rename_profile',id,name); toast('Đã đổi tên học sinh.','ok') }
+      catch(e){ toast('Đã đổi tên trên hệ thống, nhưng chưa gửi được lệnh xuống máy PoseAI.','warn') }
+    });
+    return;
+  }
+
+  /* Xuất CSV */
+  if(e.target.closest('#btnExportStu')){
+    const rows=studentRows(scope().cur);
+    exportCSV('poseai-hoc-sinh.csv',['Học sinh','Mã HS','Số buổi','Điểm TB','Buổi gần nhất'],
+      rows.map(r=>[plainName(r.id),r.id,r.n,r.a==null?'':fmt(r.a),r.last?(dm(r.last.day)+' '+r.last.hm):'']));
+    return;
+  }
+  if(e.target.closest('#btnExportSe')){
+    const list=sessionList();
+    exportCSV('poseai-buoi-tap.csv',['Thời gian','Học sinh','Mã HS','Bài tập','Điểm','Rep','Thời lượng (giây)','Lỗi chính','Tất cả lỗi'],
+      list.map(s=>[dm(s.day)+' '+s.hm,plainName(s.pid),s.pid,EX[s.ex]?EX[s.ex].n:s.ex,s.score,s.reps==null?'':s.reps,s.dur==null?'':s.dur,topErr(s),allErrs(s).map(e=>e.name+' x'+e.count).join('; ')]));
+    return;
+  }
+  const csvStuBtn=e.target.closest('[data-csv-student]');
+  if(csvStuBtn){
+    const pid=csvStuBtn.dataset.csvStudent;
+    const list=S.filter(s=>s.pid===pid).sort((a,b)=>b.sortMs-a.sortMs);
+    exportCSV(`poseai_${pid}.csv`,['Thời gian','Học sinh','Mã HS','Bài tập','Điểm','Rep','Thời lượng (giây)','Lỗi chính','Tất cả lỗi'],
+      list.map(s=>[dm(s.day)+' '+s.hm,plainName(s.pid),s.pid,EX[s.ex]?EX[s.ex].n:s.ex,s.score,s.reps==null?'':s.reps,s.dur==null?'':s.dur,topErr(s),allErrs(s).map(e=>e.name+' x'+e.count).join('; ')]));
+    return;
+  }
+  if(e.target.closest('[data-print]')){ window.print(); return }
+
+  /* Thao tác hàng loạt trên dòng đã chọn */
+  const bulkClear=e.target.closest('[data-bulk-clear]');
+  if(bulkClear){
+    (bulkClear.dataset.bulkClear==='stu'?state.selStu:state.selSe).clear();
+    rerender(); return;
+  }
+  const bulkCsv=e.target.closest('[data-bulk-csv]');
+  if(bulkCsv){
+    if(bulkCsv.dataset.bulkCsv==='stu'){
+      const rows=studentRows(scope().cur).filter(r=>state.selStu.has(r.id));
+      exportCSV('poseai-hoc-sinh-da-chon.csv',['Học sinh','Mã HS','Số buổi','Điểm TB','Buổi gần nhất'],
+        rows.map(r=>[plainName(r.id),r.id,r.n,r.a==null?'':fmt(r.a),r.last?(dm(r.last.day)+' '+r.last.hm):'']));
+    }else{
+      const list=sessionList().filter(s=>state.selSe.has(s.id));
+      exportCSV('poseai-buoi-tap-da-chon.csv',['Thời gian','Học sinh','Mã HS','Bài tập','Điểm','Rep','Thời lượng (giây)','Lỗi chính','Tất cả lỗi'],
+        list.map(s=>[dm(s.day)+' '+s.hm,plainName(s.pid),s.pid,EX[s.ex]?EX[s.ex].n:s.ex,s.score,s.reps==null?'':s.reps,s.dur==null?'':s.dur,topErr(s),allErrs(s).map(e=>e.name+' x'+e.count).join('; ')]));
+    }
+    return;
+  }
+  const bulkDel=e.target.closest('[data-bulk-del]');
+  if(bulkDel){
+    if(bulkDel.dataset.bulkDel==='stu') bulkDeleteStudents([...state.selStu]);
+    else bulkDeleteSessions([...state.selSe]);
+    return;
+  }
+
+  /* Sắp xếp cột bảng */
+  const sortHead=e.target.closest('[data-sort]');
+  if(sortHead){
+    const col=sortHead.dataset.sort;
+    const key=state.view==='hoc-sinh'?'sortStu':'sortSe';
+    const cs=state[key];
+    state[key]=(cs.col===col)?{col,dir:-cs.dir}:{col,dir:1};
+    if(key==='sortSe') state.pageSe=1;
+    rerender();
+    return;
+  }
+  /* Phân trang */
+  const pageBtn=e.target.closest('[data-page]');
+  if(pageBtn){
+    if(pageBtn.disabled) return;
+    state.pageSe+=pageBtn.dataset.page==='next'?1:-1;
+    rerender();
+    return;
+  }
+
+  const t=e.target.closest('[data-view],[data-range],[data-ex],[data-student]');
+  if(!t) return;
+  if(t.dataset.view){location.hash=t.dataset.view;return}
+  if(t.dataset.range){
+    if(t.dataset.range==='custom'){ state.useCustom=true; }
+    else if(t.dataset.range==='all'){ state.useCustom=false; state.range='all'; }
+    else{ state.useCustom=false; state.range=+t.dataset.range; }
+  }
+  if(t.dataset.ex) state.ex=t.dataset.ex;
+  if(t.dataset.student){
+    const id=t.dataset.student;
+    location.hash=state.student===id?'hoc-sinh':('hoc-sinh/'+encodeURIComponent(id));
+    rerender();
+    return;
+  }
+  rerender();
+});
+outer.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.matches('tr[data-student]'))e.target.click();
+  if(e.key==='Enter'&&(e.target.id==='curPw'||e.target.id==='newPw1'||e.target.id==='newPw2')){ const b=document.getElementById('pwSave'); if(b)b.click(); }
+  if(e.key==='Enter'&&e.target.id==='dispNameInput'){ e.preventDefault(); const b=document.getElementById('nameSave'); if(b)b.click(); }
+  if(e.key==='Enter'&&e.target.id==='editNameInput'){ e.preventDefault(); const b=document.querySelector('[data-save-name]'); if(b)b.click(); }
+  if(e.key==='Enter'&&(e.target.id==='adName'||e.target.id==='adPid')){ e.preventDefault(); const b=document.getElementById('adSave'); if(b)b.click(); }
+  if(e.target.id==='cbq'){
+    if(e.key==='Escape'){ e.stopPropagation(); setCombo(false); return }
+    if(e.key==='Enter'){
+      e.preventDefault();
+      const el=comboEls(); if(!el) return;
+      const first=[...el.list.querySelectorAll('button')].find(b=>!b.hidden&&!b.hasAttribute('data-always'));
+      if(first) first.click();
+    }
+    return;
+  }
+  if(e.key==='Escape'){
+    closeAcctDropdown();
+    const m=document.getElementById('settingsModal'); if(m)m.classList.add('hidden');
+    const m2=document.getElementById('addStuModal'); if(m2)m2.classList.add('hidden');
+    const m3=document.getElementById('sessionModal'); if(m3)m3.classList.add('hidden');
+    setCombo(false);
+    if(state.editId){ state.editId=null; rerender(); }
+  }
+});
+outer.addEventListener('change',e=>{
+  if(e.target.id==='fEx'){state.fEx=e.target.value;state.pageSe=1;rerender()}
+  if(e.target.id==='dFrom'){state.custom.from=e.target.value;rerender()}
+  if(e.target.id==='dTo'){state.custom.to=e.target.value;rerender()}
+  if(e.target.id==='selAllStu'){
+    const ids=(e.target.dataset.ids||'').split(',').filter(Boolean);
+    ids.forEach(id=>e.target.checked?state.selStu.add(id):state.selStu.delete(id));
+    rerender(); return;
+  }
+  if(e.target.matches('[data-sel-stu]')){
+    const id=e.target.dataset.selStu;
+    e.target.checked?state.selStu.add(id):state.selStu.delete(id);
+    rerender(); return;
+  }
+  if(e.target.id==='selAllSe'){
+    const ids=(e.target.dataset.ids||'').split(',').filter(Boolean);
+    ids.forEach(id=>e.target.checked?state.selSe.add(id):state.selSe.delete(id));
+    rerender(); return;
+  }
+  if(e.target.matches('[data-sel-se]')){
+    const id=e.target.dataset.selSe;
+    e.target.checked?state.selSe.add(id):state.selSe.delete(id);
+    rerender(); return;
+  }
+});
+outer.addEventListener('input',e=>{
+  if(e.target.id==='cbq'){ comboFilter(); return }
+  if(e.target.id==='qStu'){state.qStu=e.target.value;rerender()}
+  if(e.target.id==='qSe'){state.qSe=e.target.value;state.pageSe=1;rerender()}
+});
+/* Bọc trong arrow function thay vì truyền thẳng `rerender`: addEventListener chụp lại
+   giá trị hàm NGAY LÚC gọi — lúc này rerender còn là placeholder rỗng (renderApp() chưa
+   chạy lần nào), truyền thẳng sẽ mãi mãi gọi vào bản rỗng đó dù sau này rerender được gán
+   lại hàm thật. Bọc arrow function để mỗi lần hashchange sẽ đọc giá trị MỚI NHẤT của biến. */
+window.addEventListener('hashchange',()=>rerender());
+/* #confirmModal nằm ngoài #root-outer (để dùng được cả ở màn đăng nhập) nên phải
+   lắng nghe Esc ở cấp document — nếu gắn vào outer thì sự kiện sẽ không bao giờ
+   nổi bọt qua được vì confirmModal không phải là con cháu của outer. */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  const m=document.getElementById('confirmModal');
+  if(m&&!m.classList.contains('hidden')&&m._confirmCancel) m._confirmCancel();
+});
+
+/* ===== Realtime + tự làm mới ===== */
+let channel=null, pollTimer=null;
+function showOfflineBanner(show){
+  netOffline=show;
+  const el=document.getElementById('offlineBanner');
+  if(el) el.classList.toggle('hidden',!show);
+}
+function stampSync(){
+  lastSync=new Intl.DateTimeFormat('vi-VN',{timeZone:VN_TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+}
+function startLive(){
+  if(channel) sb.removeChannel(channel);
+  channel=sb.channel('poseai-sessions')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'sessions'},payload=>{
+      const row=mapRow(payload.new);
+      if(S.some(s=>s.id===row.id)) return;
+      S.push(row); S.sort((a,b)=>a.sortMs-b.sortMs);
+      rebuildProfiles();
+      NEW_IDS.add(row.id);
+      setTimeout(()=>{NEW_IDS.delete(row.id)},30000);
+      stampSync(); rerender();
+    })
+    .subscribe(status=>{ liveOn=(status==='SUBSCRIBED'); syncLabel(); });
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer=setInterval(refreshData,60000);
+}
+async function refreshData(){
+  try{
+    const [sessions,names,cmds]=await Promise.all([
+      fetchSessions(),fetchStudents().catch(()=>NAMES),fetchCommands().catch(()=>CMDS)
+    ]);
+    const known=new Set(S.map(s=>s.id));
+    sessions.forEach(s=>{if(!known.has(s.id)&&S.length){NEW_IDS.add(s.id);setTimeout(()=>NEW_IDS.delete(s.id),30000)}});
+    S=sessions; NAMES=names; CMDS=cmds; rebuildProfiles(); stampSync(); rerender();
+    if(netOffline) showOfflineBanner(false);
+  }catch(e){ showOfflineBanner(true); }
+}
+
+/* ===== Tải dữ liệu / lỗi ===== */
+function renderLoading(){
+  document.getElementById('root-outer').innerHTML=`<div class="center-screen"><div style="text-align:center"><div class="spinner"></div><p class="sub">Đang tải dữ liệu buổi tập…</p></div></div>`;
+}
+function renderLoadError(msg,user){
+  document.getElementById('root-outer').innerHTML=`<div class="center-screen"><div class="login-card" style="text-align:center">
+    <div class="brand" style="justify-content:center">
+      <img class="brand-mark brand-mark-dark" src="img/logo.svg" alt="">
+      <img class="brand-mark brand-mark-light" src="img/logo-light.svg" alt="">
+      <img class="brand-word brand-word-dark" src="img/logo-text.svg" alt="PoseAI">
+      <img class="brand-word brand-word-light" src="img/logo-text-light.svg" alt="PoseAI">
+    </div>
+    <p class="sub">Không tải được dữ liệu buổi tập. Vui lòng kiểm tra kết nối mạng và thử lại.</p>
+    <p class="err" style="min-height:auto">${esc(msg)}</p>
+    <button id="btnRetry" type="button" class="btn-primary" style="margin-top:14px">Thử lại</button>
+    <button id="btnLogout2" type="button" class="btn-ghost" style="margin-top:8px">Đăng xuất</button>
+  </div></div>`;
+  document.getElementById('btnRetry').onclick=()=>bootData(user);
+  document.getElementById('btnLogout2').onclick=()=>sb.auth.signOut();
+}
+/* Tài khoản học sinh / phụ huynh / người dùng GO đăng nhập Supabase được nhưng không
+   nằm trong org_members nào. Trước đây họ vẫn vào được và thấy giao diện giáo viên rỗng. */
+function renderNoAccess(user){
+  document.getElementById('root-outer').innerHTML=`<div class="center-screen"><div class="login-card" style="text-align:center">
+    <div class="brand" style="justify-content:center">
+      <img class="brand-mark brand-mark-dark" src="img/logo.svg" alt="">
+      <img class="brand-mark brand-mark-light" src="img/logo-light.svg" alt="">
+      <img class="brand-word brand-word-dark" src="img/logo-text.svg" alt="PoseAI">
+      <img class="brand-word brand-word-light" src="img/logo-text-light.svg" alt="PoseAI">
+    </div>
+    <p class="sub">Tài khoản <b>${esc(user.email||'')}</b> không có quyền vào trang quản lý.</p>
+    <p class="sub">Trang này dành cho tài khoản nhà trường và giáo viên. Nếu bạn là học sinh hoặc phụ huynh, hãy dùng ứng dụng PoseAI trên điện thoại.</p>
+    <button id="btnLogout2" type="button" class="btn-ghost" style="margin-top:14px">Đăng xuất</button>
+  </div></div>`;
+  document.getElementById('btnLogout2').onclick=()=>sb.auth.signOut();
+}
+async function bootData(user){
+  renderLoading();
+  try{
+    /* Đọc vai trò TRƯỚC khi tải dữ liệu — không phải nhân sự thì không dựng bảng điều khiển. */
+    ROLES=await fetchRoles();
+    if(!isStaff()){ renderNoAccess(user); return }
+    const [sessions,names,cmds]=await Promise.all([
+      fetchSessions(),fetchStudents().catch(()=>({})),fetchCommands().catch(()=>[])
+    ]);
+    S=sessions; NAMES=names; CMDS=cmds;
+    rebuildProfiles(); stampSync();
+    renderApp(user);
+    startLive();
+  }catch(err){
+    renderLoadError(err.message||String(err),user);
+  }
+}
+
+/* ===== Trang giới thiệu + đăng nhập ===== */
+/* Biểu tượng riêng cho trang giới thiệu (không dùng lại ở bảng điều khiển) */
+/* Icon 3 bài tập lấy từ chính app kiosk trên Pi (static/squat|plank|pushup.svg):
+   đã bỏ nền/gradient gốc, gộp các phép biến hình thành một ma trận và chuẩn hoá về
+   khung vuông 100x100 để ba hình có tỉ lệ rất khác nhau vẫn hiện cùng cỡ thị giác.
+   Tô bằng currentColor nên tự ăn theo màu của từng thẻ bài tập. */
+const icoSquat='<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path transform="matrix(0.1685 0 0 0.1685 -338.501 -66.934)" d="M2305.89 549.611 2362.76 549.827C2374.65 551.123 2386.11 555.662 2396.27 562.794L2507.85 627.196C2519.95 634.112 2524.06 649.456 2517.14 661.56L2459.63 760.973C2452.71 773.076 2437.35 777.183 2425.24 770.266 2413.14 763.351 2409.03 748.006 2415.95 735.904L2460.93 658.102 2395.84 620.713C2394.75 620.064 2393.46 619.633 2392.16 619.633 2388.28 619.633 2385.03 622.875 2385.03 626.765L2385.03 786.475 2492.71 786.475C2512.6 786.475 2528.6 802.684 2528.17 822.351 2528.17 832.292 2524.28 841.153 2517.79 847.636L2410.33 955.043C2396.27 969.098 2373.57 969.098 2359.51 955.043 2345.46 940.997 2345.46 918.305 2359.51 904.259L2405.57 858.23 2305.67 858.23 2205.77 858.23 2251.84 904.259C2265.89 918.305 2265.89 940.997 2251.84 955.043 2237.78 969.098 2215.07 969.098 2201.02 955.043L2093.56 847.636C2087.07 841.153 2083.18 832.292 2083.18 822.351 2083.18 802.468 2099.18 786.475 2119.08 786.475L2226.75 786.475 2226.75 678.849 2226.75 626.765C2226.75 622.875 2223.51 619.633 2219.62 619.633 2218.32 619.633 2217.02 620.064 2215.94 620.713L2150.85 658.102 2195.83 735.904C2202.75 748.006 2198.64 763.351 2186.53 770.266 2174.43 777.183 2159.07 773.076 2152.15 760.973L2094.63 661.56C2087.72 649.456 2091.82 634.112 2103.93 627.196L2215.51 562.794C2225.67 555.662 2237.13 551.123 2249.03 549.827ZM2305.89 420.372C2337.65 420.372 2363.41 446.11 2363.41 477.86 2363.41 509.608 2337.65 535.347 2305.89 535.347 2274.13 535.347 2248.37 509.608 2248.37 477.86 2248.37 446.11 2274.13 420.372 2305.89 420.372Z"/></svg>';
+const icoPlank='<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path transform="matrix(0.14236 0 0 0.14236 -328.428 -55.052)" d="M2888.29 564.932C2846.05 575.145 2820.06 616.049 2828.22 659.461 2833.27 686.261 2850.47 709.199 2872.86 718.964 2886.46 724.896 2894.71 726.392 2908.58 725.44 2965.55 721.528 2997.43 656.05 2968.21 602.998 2962.02 591.769 2945.83 576.222 2935.07 571.18 2921.16 564.657 2900.71 561.927 2888.29 564.932M2728.87 639.593C2695.5 651.368 2618.79 687.534 2598.3 701.144 2578.28 714.446 2562.64 734.527 2554.31 757.622L2551.48 765.473 2453.94 798.937C2400.28 817.34 2354.4 833.66 2351.97 835.201 2345.14 839.529 2337.68 849.712 2335.29 857.978 2329.16 879.122 2338.8 900.762 2358.13 909.181 2372.02 915.234 2357.88 919.447 2569.24 846.216L2759.39 780.327 2760.98 791.403C2761.85 797.494 2763.87 814.859 2765.48 829.988 2768.78 861.024 2769.86 864.421 2779.34 873.481 2789.73 883.396 2787.9 883.259 2851.33 878.901 2905.77 875.16 2907.41 874.985 2912.34 872.122 2938.6 856.887 2935.82 816.455 2907.73 804.952 2902.67 802.883 2900 802.868 2868.04 804.684L2833.76 806.631 2832.72 800.334C2832.15 796.868 2829.97 781.129 2827.88 765.351 2818.64 695.333 2816.29 682.665 2810.22 669.876 2802.69 653.996 2791.48 642.852 2776.75 636.62 2769.75 633.656 2767.75 633.387 2756.29 633.869 2744.95 634.344 2741.98 634.965 2728.87 639.593"/></svg>';
+const icoPushup='<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path transform="matrix(0.09593 0 0 0.09593 -215.035 10.618)" d="M3165.86 313.738C3207.4 313.738 3241.09 347.431 3241.09 388.994 3241.09 430.556 3207.4 464.25 3165.86 464.25 3124.31 464.25 3090.62 430.556 3090.62 388.994 3090.62 347.431 3124.31 313.738 3165.86 313.738ZM2766.55 295.026C2765.63 316.127 2773.33 328.195 2782.79 347.382L2841.57 466.733 2692.37 444.082 2577.21 527.283C2569.55 532.818 2560.36 535.793 2550.91 535.793L2327.36 535.793C2302.53 535.793 2282.42 515.672 2282.42 490.845 2282.42 466.02 2302.53 445.895 2327.36 445.897L2536.37 445.897 2727.84 307.553C2738.09 300.151 2752.18 294.74 2766.55 295.026ZM2853.7 274.125C2857.8 274.43 2861.99 275.402 2866.2 277.143L2982.69 325.371 2954.55 302.857 3027.26 305.905C3049.23 306.826 3066.28 325.375 3065.34 347.343L3060.83 455.398C3059.93 476.532 3042.7 493.357 3021.3 493.477L2984.01 411.383C2981.11 410.532 2984.14 411.681 2933.01 390.513L2981.97 489.916C2991.63 509.53 2983.56 533.269 2963.96 542.936 2944.36 552.598 2920.61 544.539 2910.96 524.918L2815.56 331.231C2801.47 302.622 2825.05 272.002 2853.7 274.125Z"/></svg>';
+const icoChart='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="13" width="4" height="8" rx="1.2"/><rect x="10" y="8" width="4" height="13" rx="1.2"/><rect x="17" y="4" width="4" height="17" rx="1.2"/></svg>';
+const icoBolt='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>';
+const icoShield='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5.2v6.1c0 4.7 3.3 9.1 8 10.7 4.7-1.6 8-6 8-10.7V5.2Z"/></svg>';
+const icoDevice='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="4" width="20" height="13" rx="2.2"/><rect x="8" y="19" width="8" height="2" rx="1"/></svg>';
+
+/* Nạp thư viện <model-viewer> (chỉ ở trang giới thiệu, không đụng tới bảng điều khiển).
+   Tải theo yêu cầu bằng import động; chặn CDN / mất mạng thì bắt lỗi và bỏ trống khu vực
+   thay vì treo, vì không còn hình SVG tạm nữa. */
+const MODEL_VIEWER_SRC='https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+let modelLibLoading=null;
+function loadModelLib(){
+  if(window.customElements&&customElements.get('model-viewer')) return Promise.resolve();
+  if(!modelLibLoading) modelLibLoading=import(MODEL_VIEWER_SRC);
+  return modelLibLoading;
+}
+/* Lắc nhẹ qua lại quanh góc 3/4 mặt trước, thay cho auto-rotate xoay trọn vòng (xoay trọn
+   vòng thì quá nửa thời gian trang chủ chỉ thấy lưng máy). Dừng hẳn khi người xem tự kéo. */
+const SWAY_CENTER=45, SWAY_RANGE=13, SWAY_PERIOD=9000, SWAY_PHI=72;
+function startSway(mv){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let stop=false, t0=null;
+  const halt=()=>{ stop=true };
+  /* Người xem chạm/kéo vào mô hình là dừng lắc, nhường quyền điều khiển cho họ */
+  mv.addEventListener('pointerdown',halt,{once:true});
+  mv.addEventListener('wheel',halt,{once:true,passive:true});
+  function step(t){
+    if(stop||!mv.isConnected) return;
+    if(t0===null) t0=t;
+    const theta=SWAY_CENTER+SWAY_RANGE*Math.sin((t-t0)/SWAY_PERIOD*2*Math.PI);
+    /* Góc dọc và bán kính phải là HẰNG SỐ, tuyệt đối không đọc lại từ getCameraOrbit().
+       Hàm đó trả về vị trí camera đang nội suy (luôn trễ hơn đích), nên lấy giá trị trễ
+       đó đặt làm đích mới sẽ tạo vòng lặp phản hồi khiến góc dọc trôi dần — đo thực tế
+       thấy tụt từ 75deg về 0deg, tức là cúi thẳng từ trên xuống. */
+    mv.cameraOrbit=`${theta.toFixed(2)}deg ${SWAY_PHI}deg auto`;
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+/* Lăn chuột trơn = cuộn trang như bình thường; giữ Ctrl + lăn mới phóng to mô hình.
+   Cảm ứng giữ nguyên mặc định của model-viewer: một ngón xoay, hai ngón chụm–mở để phóng to.
+
+   Cách chặn: ở pha capture, nếu KHÔNG giữ Ctrl thì stopPropagation() để sự kiện không
+   xuống tới canvas của model-viewer (nhưng vẫn không preventDefault, nên trang cuộn bình thường).
+   Không dùng thuộc tính disable-zoom bật/tắt theo sự kiện: đã đo và thấy việc đổi thuộc tính
+   KHÔNG kịp áp dụng cho chính sự kiện đang chạy, làm mất nấc lăn đầu tiên. */
+function setupZoomGate(mv){
+  mv.addEventListener('wheel',e=>{ if(!e.ctrlKey) e.stopPropagation() },{capture:true});
+  /* Pha bubble, chạy SAU khi model-viewer đã xử lý xong: chặn phím tắt phóng to CẢ TRANG
+     của trình duyệt. Không chặn ở pha capture vì model-viewer bỏ qua mọi sự kiện wheel
+     đã bị preventDefault (đã kiểm chứng). */
+  mv.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault() },{passive:false});
+}
+/* Ánh sáng mô hình đổi theo theme.
+   Ảnh môi trường navy tối hợp với nền tối, nhưng ở giao diện sáng (nền #eef3f8) thì khối
+   máy xám xịt và vùng sáng dưới chân máy biến thành vệt tối bẩn. Nên ở theme sáng: đổi
+   sang ảnh phòng chụp nền trắng, và hạ hẳn mặt sàn xuống thành bóng đổ mờ (tắt phần tự
+   phát sáng, giảm độ đục) — trên nền sáng thì bóng đổ mới là thứ đọc ra "có mặt sàn",
+   chứ không phải quầng sáng. */
+let GROUND_EMISSIVE_DARK=[0.22,0.38,0.40];   // giá trị gốc trong file, đọc lại lúc load
+const MODEL_LIGHTING={
+  dark :{ env:'model/studio.hdr',       exposure:'1.12', groundAlpha:1.00, groundEmissive:null },
+  light:{ env:'model/studio-light.hdr', exposure:'1.00', groundAlpha:0.55, groundEmissive:[0,0,0] }
+};
+function effectiveTheme(){
+  const t=document.documentElement.getAttribute('data-theme');
+  if(t==='light'||t==='dark') return t;
+  return window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+}
+function applyModelLighting(){
+  const mv=document.getElementById('heroModel');
+  if(!mv) return;
+  const cfg=MODEL_LIGHTING[effectiveTheme()];
+  if(mv.getAttribute('environment-image')!==cfg.env) mv.setAttribute('environment-image',cfg.env);
+  mv.setAttribute('exposure',cfg.exposure);
+  /* Vật liệu chỉ truy cập được sau khi mô hình tải xong; hàm này được gọi lại ở sự kiện load. */
+  const mat=mv.model&&mv.model.materials&&mv.model.materials.find(m=>m.name==='ground');
+  if(!mat) return;
+  /* baseColorFactor NHÂN với texture nên chỉ làm tối/mờ đi được, không làm sáng lên —
+     vừa đủ để hạ độ đục của đĩa ở theme sáng mà không phải dựng thêm file mô hình thứ hai. */
+  mat.pbrMetallicRoughness.setBaseColorFactor([1,1,1,cfg.groundAlpha]);
+  mat.setEmissiveFactor(cfg.groundEmissive||GROUND_EMISSIVE_DARK);
+}
+function initHeroModel(){
+  const mv=document.getElementById('heroModel');
+  if(!mv) return;
+  mv.addEventListener('load',()=>{
+    const mat=mv.model&&mv.model.materials&&mv.model.materials.find(m=>m.name==='ground');
+    /* Lưu lại giá trị gốc trong file để lúc quay về theme tối thì trả đúng như cũ */
+    if(mat) GROUND_EMISSIVE_DARK=mat.emissiveFactor.slice(0,3);
+    applyModelLighting();
+    mv.classList.add('ready');
+    startSway(mv);
+  },{once:true});
+  setupZoomGate(mv);
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyModelLighting);
+  loadModelLib().catch(()=>{ mv.remove() });
+}
+
+/* ===== Mục Facebook ở trang giới thiệu =====
+   Không lấy được "bài đăng mới nhất" một cách tự động: việc đó cần Graph API kèm Page
+   Access Token, mà trang này là HTML tĩnh — nhúng token vào đây là lộ token. Khung
+   "dòng thời gian" của Page Plugin cũng không còn trả về bài đăng cho Trang kiểu mới
+   (đã thử, chờ 22 giây vẫn trống). Nên ở đây hiển thị MỘT bài chỉ định qua FB_POST_URL;
+   muốn đổi bài thì dán đường dẫn bài mới vào đúng hằng số này. */
+const FB_PAGE_URL='https://www.facebook.com/profile.php?id=61596450144170';
+const FB_POST_URL='https://www.facebook.com/permalink.php?story_fbid=pfbid0FMitFzCQAq2mMPwvXhmVrm4fRTavQQdtVmGtTisNXmnZi8CK6K4MUUS9LZiNgPzWl&id=61596450144170';
+const FB_POST_HEIGHT=520;
+const icoFacebook='<svg viewBox="0 0 24 24"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.5-3.91 3.77-3.91 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.45 2.91h-2.33V22c4.78-.76 8.44-4.92 8.44-9.94z"/></svg>';
+const icoExternal='<svg viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.41l-8.29 8.3-1.42-1.42 8.3-8.29H14V3z"/><path d="M5 5h5v2H7v10h10v-3h2v5H5V5z"/></svg>';
+
+/* Khung nhúng của Facebook dựng nội dung theo tham số width, KHÔNG co theo khung chứa,
+   nên phải tự tính bề rộng rồi mới gắn src — để iframe rộng 100% mà width sai thì bài
+   đăng bị lệch, chừa một dải trắng bên phải. Tính lại khi đổi kích thước cửa sổ, nhưng
+   chỉ khi lệch đáng kể, vì mỗi lần đổi src là tải lại cả khung. */
+function initFacebookEmbeds(){
+  const page=document.getElementById('fbPageEmbed');
+  const post=document.getElementById('fbPostEmbed');
+  if(!page||!post) return;
+  const enc=encodeURIComponent;
+  /* Giới hạn của chính Facebook: khung bài đăng 350-750px, khung trang 180-500px. */
+  const POST_MIN=350, POST_MAX=750, PAGE_MIN=180, PAGE_MAX=500;
+  let lastW=0;
+  const scaler=post.parentElement;            // .lp-fb-scale
+  const frame=scaler.parentElement;           // .lp-fb-embed.lp-fb-post
+  const build=()=>{
+    const box=frame.clientWidth;
+    if(!box) return;                          // chưa dựng xong bố cục thì chưa tính
+    const w=Math.round(Math.max(POST_MIN,Math.min(POST_MAX,box)));
+    const pw=Math.round(Math.max(PAGE_MIN,Math.min(PAGE_MAX,page.parentElement.clientWidth)));
+    /* Facebook không dựng khung hẹp hơn 350px, nên máy nhỏ hơn thế thì thu nhỏ cả lớp bọc
+       rồi hạ chiều cao khung theo đúng tỉ lệ cho khỏi hụt/thừa khoảng trắng. */
+    const k=box<POST_MIN?box/POST_MIN:1;
+    post.style.width=w+'px';
+    post.height=FB_POST_HEIGHT;
+    scaler.style.transform=k<1?'scale('+k.toFixed(4)+')':'';
+    frame.style.height=k<1?Math.round(FB_POST_HEIGHT*k)+'px':'';
+    if(Math.abs(w-lastW)<24 && lastW) return;
+    lastW=w;
+    /* Kiểu đầu trang gọn (ảnh đại diện, nút Theo dõi và số người theo dõi trên CÙNG một
+       hàng) cần khoảng 320px mới đủ; hẹp hơn thì Facebook cắt mất chữ "người theo dõi".
+       Dưới ngưỡng đó chuyển sang kiểu xếp dọc — cao hơn nhưng không bị cụt chữ. */
+    const slim=pw>=320;
+    page.height=slim?70:150;
+    page.src='https://www.facebook.com/plugins/page.php?href='+enc(FB_PAGE_URL)+
+      '&tabs=&width='+pw+'&height='+(slim?70:150)+'&small_header='+slim+
+      '&adapt_container_width=true&hide_cover=true&show_facepile=false&locale=vi_VN';
+    post.src='https://www.facebook.com/plugins/post.php?href='+enc(FB_POST_URL)+
+      '&show_text=true&width='+w+'&locale=vi_VN';
+  };
+  build();
+  let t=null;
+  window.addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(build,300) });
+}
+
+function renderLogin(prefillErr){
+  if(channel){sb.removeChannel(channel);channel=null}
+  if(pollTimer){clearInterval(pollTimer);pollTimer=null}
+  const brandImgs=`<img class="brand-mark brand-mark-dark" src="img/logo.svg" alt="">
+      <img class="brand-mark brand-mark-light" src="img/logo-light.svg" alt="">
+      <img class="brand-word brand-word-dark" src="img/logo-text.svg" alt="PoseAI">
+      <img class="brand-word brand-word-light" src="img/logo-text-light.svg" alt="PoseAI">`;
+  const step=(n,t,d)=>`<div class="lp-card"><div class="lp-step-n">${n}</div><h3>${t}</h3><p>${d}</p></div>`;
+  const exCard=(c,ico,name,desc,errs)=>`<div class="lp-ex" style="--c:${c}"><div class="ico">${ico}</div><h3>${name}</h3><p>${desc}</p>
+    <ul>${errs.map(e=>`<li>${icoCheck}${esc(e)}</li>`).join('')}</ul></div>`;
+  const feat=(ico,t,d)=>`<div class="lp-feat"><div class="ico">${ico}</div><div><h3>${t}</h3><p>${d}</p></div></div>`;
+
+  document.getElementById('root-outer').innerHTML=`<div class="lp">
+    <header class="lp-head">
+      <a class="brand" href="#top" aria-label="PoseAI">${brandImgs}</a>
+      <nav class="lp-nav" aria-label="Giới thiệu">
+        <a href="#tinh-nang">Tính năng</a>
+        <a href="#cach-hoat-dong">Cách hoạt động</a>
+        <a href="#bai-tap">Bài tập</a>
+        <a href="#giao-vien">Cho giáo viên</a>
+        <a href="#facebook">Facebook</a>
+      </nav>
+      <div data-lang-slot></div>
+      <a class="btn-pill" href="#dang-nhap">Đăng nhập</a>
+    </header>
+    <main class="lp-main" id="top">
+        <section class="lp-hero">
+          <!-- Mô hình nằm ở lớp dưới cùng, trải hết bề ngang làm nền cho cả khối hero;
+               chữ và nút nằm đè lên trên (xem .lp-hero-copy). -->
+            <!-- Mô hình đã nén Draco (2,5MB -> 151KB), model-viewer tự tải bộ giải mã.
+                 camera-orbit 45deg: góc 3/4 thấy rõ màn hình và cạnh bên, mặt máy hướng về phía
+                 chữ bên trái. Mặt trước là 0deg, 135-225deg là lưng (chỉ có lưới tản nhiệt).
+                 Không bật auto-rotate: tự xoay trọn vòng thì quá nửa thời gian hiện mặt lưng —
+                 thay bằng startSway() lắc nhẹ quanh 45deg, dừng khi người xem tự kéo.
+                 Ánh sáng: ảnh HDR tự dựng (model/studio.hdr, 256x128, 66KB) pha theo đúng tông nền
+                 navy/teal của trang: đèn chính trắng ngả ấm chếch trên - trước - trái, đèn viền
+                 xanh lam phía sau - phải, đèn phụ lạnh bên phải và một chút sáng hất từ dưới lên.
+                 Bản HDR studio trắng dùng trước đó cho ánh sáng sạch nhưng lạc tông, khối máy bị
+                 bệt; bản này tách khối rõ hơn và ăn nhập với nền.
+                 Vật liệu: bản xuất từ Blockbench để mọi vật liệu roughness = 1 (tán xạ hoàn toàn)
+                 nên không bắt sáng; build-model đặt lại theo từng chất liệu (màn kính 0.10, vỏ
+                 0.45, chi tiết 0.50, viền sáng 0.55).
+                 shadow-intensity = 0: bóng dựng sẵn của model-viewer sẽ ẩn mất mặt phẳng nền ta
+                 tự thêm (đã kiểm chứng: bật lên thì mesh "ground" bị đặt visible = false). Mặt
+                 phẳng đã có sẵn bóng tiếp xúc bệt vào texture nên không cần bóng của thư viện.
+                 Bán kính để "auto": model-viewer tự tính khoảng cách vừa khít mô hình ở MỌI góc
+                 xoay và mọi tỉ lệ khung, nên không bao giờ bị cắt mép.
+                 camera-target hạ xuống một chút để máy nhích lên giữa khung.
+                 touch-action="pan-y" để trên điện thoại vuốt dọc trên mô hình vẫn cuộn được trang. -->
+          <!-- Các thẻ nổi nằm CHUNG khung .lp-model-stage với mô hình, nên toạ độ % của chúng
+               tính theo vùng mô hình chứ không theo cả hero — trước đây neo vào mép hero nên bị
+               đẩy ra xa, tách rời khỏi máy. -->
+          <div class="lp-model-stage">
+            <model-viewer id="heroModel" class="lp-model" src="model/poseai.glb"
+              alt="Mô hình 3D máy PoseAI" camera-controls
+              camera-orbit="45deg 72deg auto" camera-target="0m 0.062m -0.02m" field-of-view="30deg"
+              environment-image="model/studio.hdr" tone-mapping="commerce" exposure="1.12"
+              shadow-intensity="0"
+              interaction-prompt="none" loading="eager" reveal="auto"
+              touch-action="pan-y" disable-tap></model-viewer>
+            <span class="lp-model-hint">${icoRefresh}Kéo để xoay</span>
+          </div>
+          <!-- Lớp phủ tối để chữ đè lên mô hình vẫn đọc rõ -->
+          <div class="lp-hero-scrim"></div>
+          <div class="lp-wrap lp-hero-copy">
+            <div>
+              <span class="lp-badge"><i></i>Đang chạy tại phòng tập thể chất</span>
+              <h1>Chấm điểm <em>tư thế tập luyện</em> bằng AI, ngay tại chỗ</h1>
+              <p class="lp-lead">PoseAI quan sát học sinh qua camera, đếm số lần, phát hiện lỗi tư thế và chấm điểm từng buổi tập — rồi gửi thẳng kết quả lên bảng theo dõi của giáo viên.</p>
+              <div class="lp-actions">
+                <a class="btn-pill" href="#dang-nhap">Đăng nhập để xem lớp</a>
+                <a class="btn-pill ghost" href="#cach-hoat-dong">Xem cách hoạt động</a>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div class="lp-wrap">
+        <section class="lp-stats" aria-label="Số liệu">
+          <div class="lp-stat"><b>3</b><span>bài tập được hỗ trợ</span></div>
+          <div class="lp-stat"><b>Tự động</b><span>chấm điểm ngay khi tập xong</span></div>
+          <div class="lp-stat"><b>Vài giây</b><span>kết quả hiện trên bảng theo dõi</span></div>
+          <div class="lp-stat"><b>0</b><span>video hay hình ảnh được lưu</span></div>
+        </section>
+      </div>
+
+      <section class="lp-sec alt" id="cach-hoat-dong">
+        <div class="lp-wrap">
+          <div class="lp-sec-head">
+            <span class="lp-eyebrow">Cách hoạt động</span>
+            <h2>Từ buổi tập đến bảng điểm, không cần thao tác thủ công</h2>
+            <p>Học sinh chỉ cần đứng trước máy và tập. Mọi việc ghi nhận, chấm điểm và đồng bộ đều tự động.</p>
+          </div>
+          <div class="lp-grid3">
+            ${step(1,'Chọn hồ sơ và bài tập','Học sinh chọn tên mình trên màn hình máy PoseAI, chọn Squat, Plank hay Push-up rồi bắt đầu.')}
+            ${step(2,'AI quan sát và chấm điểm','Camera nhận diện khung xương theo thời gian thực, đếm số lần, bắt lỗi tư thế và tính điểm cho cả buổi.')}
+            ${step(3,'Kết quả lên bảng theo dõi','Điểm, số lần, thời lượng và danh sách lỗi được gửi lên bảng của giáo viên ngay sau khi kết thúc.')}
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-sec" id="bai-tap">
+        <div class="lp-wrap">
+          <div class="lp-sec-head">
+            <span class="lp-eyebrow">Bài tập</span>
+            <h2>Ba bài tập cơ bản, mỗi bài một bộ tiêu chí riêng</h2>
+            <p>Mỗi bài tập có cách tính điểm và nhóm lỗi tư thế riêng, bám theo những lỗi học sinh hay mắc nhất.</p>
+          </div>
+          <div class="lp-grid3">
+            ${exCard('var(--c-squat)',icoSquat,'Squat','Đếm số lần đứng lên ngồi xuống và kiểm tra độ sâu, độ thẳng của thân người.',['Lưng cong khi hạ người','Gối vượt quá mũi chân','Hạ chưa đủ sâu'])}
+            ${exCard('var(--c-plank)',icoPlank,'Plank','Tính thời lượng giữ tư thế và theo dõi đường thẳng từ vai đến gót chân.',['Hông võng xuống','Hông nhô quá cao','Lệch vai, mất cân bằng'])}
+            ${exCard('var(--c-pushup)',icoPushup,'Push-up','Đếm số lần chống đẩy hợp lệ dựa trên biên độ khuỷu tay và thân người.',['Khuỷu tay chưa gập đủ','Thân người không thẳng','Hạ xuống chưa đủ thấp'])}
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-sec alt" id="giao-vien">
+        <div class="lp-wrap lp-split">
+          <div>
+            <span class="lp-eyebrow">Cho giáo viên</span>
+            <h2>Theo dõi cả lớp trên một màn hình</h2>
+            <p class="lp-lead">Bảng theo dõi cho biết em nào đang tiến bộ, em nào lâu chưa tập và lớp hay mắc lỗi tư thế nào nhất — không phải ghi chép tay.</p>
+            <div class="lp-feats">
+              ${feat(icoChart,'Thống kê theo lớp và theo từng em','Điểm trung bình, số buổi, xu hướng tiến bộ, bảng xếp hạng và lịch tập 12 tuần.')}
+              ${feat(icoBolt,'Nhắc em cần chú ý','Tự đánh dấu học sinh lâu chưa tập, điểm đang giảm hoặc điểm trung bình dưới 60.')}
+              ${feat(icoDownload,'Xuất báo cáo và in','Tải danh sách học sinh hoặc buổi tập ra CSV, in báo cáo riêng cho từng em.')}
+              ${feat(icoRefresh,'Sửa dữ liệu, máy tự đồng bộ','Thêm, đổi tên hay xoá học sinh trên web — máy PoseAI nhận lệnh ở lần đồng bộ kế tiếp.')}
+            </div>
+          </div>
+          <div class="lp-prev" aria-hidden="true">
+            <div class="lp-prev-top"><i></i><i></i><i></i><span>Tổng quan · 14 ngày</span></div>
+            <div class="lp-prev-kpis">
+              <div class="lp-prev-kpi"><b>128</b><span>buổi tập</span></div>
+              <div class="lp-prev-kpi"><b>74,5</b><span>điểm TB</span></div>
+              <div class="lp-prev-kpi"><b>18</b><span>em hoạt động</span></div>
+            </div>
+            <div class="lp-prev-rows">
+              <div class="lp-prev-row"><span class="nm">Nguyễn Văn An</span><span class="tag" style="--c:var(--c-squat)">Squat</span><span class="pill good">88</span></div>
+              <div class="lp-prev-row"><span class="nm">Trần Thị Bình</span><span class="tag" style="--c:var(--c-plank)">Plank</span><span class="pill mid">71</span></div>
+              <div class="lp-prev-row"><span class="nm">Lê Hoàng Cường</span><span class="tag" style="--c:var(--c-pushup)">Push-up</span><span class="pill good">83</span></div>
+              <div class="lp-prev-row"><span class="nm">Phạm Thị Dung</span><span class="tag" style="--c:var(--c-squat)">Squat</span><span class="pill low">58</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-sec" id="tinh-nang">
+        <div class="lp-wrap">
+          <div class="lp-sec-head">
+            <span class="lp-eyebrow">Thiết bị và quyền riêng tư</span>
+            <h2>Một máy đặt tại phòng tập, dữ liệu gọn nhẹ</h2>
+          </div>
+          <div class="lp-grid3">
+            <div class="lp-card"><div class="lp-step-n">${icoDevice}</div><h3>Chạy trên máy tại chỗ</h3><p>PoseAI chạy trên một máy nhỏ đặt sẵn ở phòng tập, có màn hình cảm ứng để học sinh tự thao tác.</p></div>
+            <div class="lp-card"><div class="lp-step-n">${icoShield}</div><h3>Không lưu hình ảnh</h3><p>Camera chỉ dùng để nhận diện tư thế ngay tại máy. Hệ thống không lưu và không gửi đi video hay ảnh của học sinh.</p></div>
+            <div class="lp-card"><div class="lp-step-n">${icoBolt}</div><h3>Vẫn chạy khi mạng chập chờn</h3><p>Buổi tập được ghi lại ngay trên máy, khi có mạng sẽ tự đồng bộ lên bảng theo dõi.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-sec alt" id="facebook">
+        <div class="lp-wrap">
+          <div class="lp-sec-head">
+            <span class="lp-eyebrow">Cộng đồng</span>
+            <h2>Theo dõi PoseAI trên Facebook</h2>
+            <p>Hoạt động tại phòng tập, mẹo tập đúng tư thế và tin tức về thiết bị đều được đăng trên trang Facebook của PoseAI.</p>
+          </div>
+          <div class="lp-fb">
+            <div class="lp-fb-panel">
+              <div class="lp-fb-brand">
+                <span class="ico">${icoFacebook}</span>
+                <span><b>Pose AI</b><span>Trang Facebook chính thức</span></span>
+              </div>
+              <p>Bấm theo dõi để nhận bài đăng mới ngay trên bảng tin của bạn.</p>
+              <a class="btn-primary" href="${FB_PAGE_URL}" target="_blank" rel="noopener noreferrer">${icoFacebook}Theo dõi trên Facebook</a>
+              <div class="lp-fb-embed lp-fb-side-embed">
+                <iframe id="fbPageEmbed" height="70" title="Trang Facebook của PoseAI" loading="lazy"
+                  scrolling="no" frameborder="0" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
+              </div>
+              <p class="lp-fb-note">Khung theo dõi do Facebook cung cấp. Nếu bạn chặn nội dung của Facebook thì khung này có thể không hiện — dùng nút phía trên để mở trang.</p>
+            </div>
+            <div>
+              <div class="lp-fb-embed lp-fb-post">
+                <div class="lp-fb-scale"><iframe id="fbPostEmbed" height="${FB_POST_HEIGHT}" title="Bài đăng trên trang Facebook của PoseAI" loading="lazy"
+                  scrolling="no" frameborder="0" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe></div>
+              </div>
+              <a class="lp-fb-link" href="${FB_POST_URL}" target="_blank" rel="noopener noreferrer">${icoExternal}Xem bài đăng đầy đủ trên Facebook</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-sec lp-login" id="dang-nhap">
+        <div class="lp-wrap">
+          <div class="lp-sec-head">
+            <span class="lp-eyebrow">Khu vực giáo viên</span>
+            <h2>Đăng nhập để xem bảng theo dõi</h2>
+            <p>Dành cho giáo viên phụ trách. Tài khoản do quản trị viên cấp.</p>
+          </div>
+          <div class="login-card" style="margin:0 auto">
+            <form id="loginForm">
+              <label for="email">Email giáo viên</label>
+              <input id="email" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false">
+              <label for="pw">Mật khẩu</label>
+              <input id="pw" type="password" required autocomplete="current-password">
+              <div class="err" id="loginErr">${prefillErr?esc(prefillErr):''}</div>
+              <button type="submit" id="loginBtn" class="btn-primary">Đăng nhập</button>
+              <div style="text-align:right;margin-top:10px"><button type="button" id="forgotBtn" class="link-btn">Quên mật khẩu?</button></div>
+              <div class="field-msg" id="forgotMsg"></div>
+            </form>
+            <p class="hint">Liên hệ quản trị viên nếu bạn cần tài khoản mới.</p>
+            <button type="button" class="btn-ghost" data-install hidden style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15">${icoInstall.replace(/<svg[^>]*>|<\/svg>/g,'')}</svg>Cài đặt ứng dụng</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="lp-foot">PoseAI · Thiết bị huấn luyện tư thế vận động ứng dụng AI phòng ngừa chấn thương và huấn luyện thể chất.</footer>
+  </div>`;
+  document.querySelectorAll('[data-install]').forEach(b=>b.addEventListener('click',doInstall));
+  updateInstallUI();
+  initHeroModel();
+  initFacebookEmbeds();
+  /* Tự xử lý các liên kết neo thay vì để trình duyệt nhảy theo #hash:
+     - không làm bẩn URL bằng #tinh-nang… (hash còn sót lại sẽ bị bảng điều khiển
+       đọc nhầm thành tên màn hình sau khi đăng nhập),
+     - không kích hoạt sự kiện hashchange của phần bảng điều khiển,
+     - cuộn mượt có trừ sẵn chiều cao thanh điều hướng dính (qua scroll-margin-top). */
+  const lpRoot=document.querySelector('.lp');
+  lpRoot.addEventListener('click',e=>{
+    const a=e.target.closest('a[href^="#"]');
+    if(!a) return;
+    const id=a.getAttribute('href').slice(1);
+    const target=id?document.getElementById(id):null;
+    e.preventDefault();
+    if(!target) return;
+    const smooth=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({behavior:smooth?'smooth':'auto',block:'start'});
+    /* Tới khung đăng nhập thì đặt sẵn con trỏ vào ô email cho đỡ phải bấm thêm */
+    if(id==='dang-nhap'){
+      setTimeout(()=>{const i=document.getElementById('email'); if(i) i.focus({preventScroll:true})},smooth?500:0);
+    }
+  });
+  if(prefillErr){
+    const sec=document.getElementById('dang-nhap');
+    if(sec) sec.scrollIntoView({block:'center'});
+  }
+  document.getElementById('loginForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const btn=document.getElementById('loginBtn'), errEl=document.getElementById('loginErr');
+    const email=document.getElementById('email').value.trim();
+    const password=document.getElementById('pw').value;
+    btn.disabled=true; btn.textContent='Đang đăng nhập…'; errEl.textContent='';
+    const {error}=await sb.auth.signInWithPassword({email,password});
+    if(error){ errEl.textContent=error.message==='Invalid login credentials'?'Email hoặc mật khẩu không đúng.':error.message; btn.disabled=false; btn.textContent='Đăng nhập'; }
+  });
+  document.getElementById('forgotBtn').addEventListener('click',async()=>{
+    const email=document.getElementById('email').value.trim();
+    const msg=document.getElementById('forgotMsg');
+    if(!email){ msg.textContent='Nhập email trước khi bấm Quên mật khẩu.'; msg.className='field-msg bad'; document.getElementById('email').focus(); return }
+    const btn=document.getElementById('forgotBtn');
+    btn.disabled=true;
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    btn.disabled=false;
+    if(error){ msg.textContent=error.message; msg.className='field-msg bad'; return }
+    msg.textContent='Đã gửi email đặt lại mật khẩu (nếu email tồn tại trong hệ thống).'; msg.className='field-msg ok';
+  });
+}
+
+/* ===== Điều phối ===== */
+let booted=false;
+sb.auth.onAuthStateChange((event,session)=>{
+  if(session&&session.user){ if(!booted){booted=true;bootData(session.user)} }
+  else{ booted=false; renderLogin(); }
+});
+sb.auth.getSession().then(({data})=>{
+  if(data&&data.session&&data.session.user){ if(!booted){booted=true;bootData(data.session.user)} }
+  else{ renderLogin(); }
+});
+</script>
+<script>
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});
+    });
+  }
+</script>
+</body>
+</html>

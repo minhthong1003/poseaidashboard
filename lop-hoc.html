@@ -398,6 +398,10 @@ const MODEL_URL={
 const MAX_EPISODE_S=120;
 const TARGET_FPS=6;
 const SMOOTH_N=5;        /* trung vị 5 khung ≈ 0,9 s ở 6 fps */
+/* Sua 13/12/2026: gan cho ngoi theo VI TRI, khong theo thu hang trai->phai moi khung.
+   MATCH_FRAC: nguoi cach tam cho ngoi qua 12% be ngang khung thi khong coi la nguoi do.
+   DUP_FRAC: hai bo diem cach nhau duoi 4% la MediaPipe tra trung mot nguoi, bo bot. */
+const MATCH_FRAC=0.12, DUP_FRAC=0.04, SLOT_FREE_MS=5000;
 const EXIT_RATIO=0.7;    /* đã bị gắn lỗi thì phải tụt xuống 70% ngưỡng mới coi là hết */
 const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
 /* nghieng_nguoi = nghieng PHAN THAN TREN (mui lech so voi vai) — chi so thLean bat duoc.
@@ -422,6 +426,7 @@ let slots=[], events=[], calibUntil=0, calibBuf=[];
    thoi luong tung khung hinh o day. */
 let sessStart=0, sessEnd=0, lastTick=0;
 const newSlot=o=>({base:null,badSince:null,lastBadAt:0,kinds:[],hist:[],last:0,signRun:0,
+  cx:null, seenAt:0, sideRun:null, sideWin:[],
   msSeen:o?o.msSeen:0, msJudged:o?o.msJudged:0, msBad:o?o.msBad:0,
   msKind:o?o.msKind:{}, nKind:o?o.nKind:{}});
 let logging=false, rawLog=[], curFps=0;
@@ -456,7 +461,7 @@ function applyMode(){
   $('modeNote').innerHTML=MODE_NOTE[mode()];
   /* Hai chế độ đo hai bộ chỉ số khác nhau nên mốc hiệu chuẩn cũ hết nghĩa */
   if(slots.length){
-    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]; s.signRun=0});
+    slots.forEach(s=>{s.base=null; s.badSince=null; s.lastBadAt=0; s.kinds=[]; s.hist=[]; s.signRun=0; s.sideRun=null; s.sideWin=[]});
     $('calibNote').textContent='Đổi góc camera rồi — cần hiệu chuẩn lại';
   }
 }
@@ -676,7 +681,7 @@ $('rawcsv').onclick=()=>{
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
     'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
     'hip_ok','fps','co_bao','da_hieu_chuan',
-    'giuavai_px','giuavai_m','dich_lech','nguoi'];
+    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
     num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
@@ -686,7 +691,7 @@ $('rawcsv').onclick=()=>{
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
     num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
     r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
-    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||''
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4)
   ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
 };
 function download(rows,prefix){
@@ -751,15 +756,17 @@ function measureAll(all){
   const W=video.videoWidth||canvas.width||1, H=video.videoHeight||canvas.height||1;
   if(canvas.width!==W){ canvas.width=W; canvas.height=H; }
   const side=mode()==='side';
-  const out=[];
+  const cand=[];
   for(const lm of all){
     if(!lm) continue;
-    const g=i=>({x:lm[i].x*W, y:lm[i].y*H, v:lm[i].visibility??1});
+    const g=i=>({x:lm[i].x*W, y:lm[i].y*H, v:lm[i].visibility??1, z:lm[i].z??0});
     const ls=g(SHO_L), rs=g(SHO_R), no=g(NOSE);
-    if(ls.v<MIN_VIS||rs.v<MIN_VIS||no.v<MIN_VIS) continue;
+    if(no.v<MIN_VIS) continue;
+    /* Nhìn thẳng cần thấy cả hai vai. Nhìn ngang thì vai phía xa bị che, chỉ cần một vai. */
+    if(side ? Math.max(ls.v,rs.v)<MIN_VIS : (ls.v<MIN_VIS||rs.v<MIN_VIS)) continue;
     const sw=Math.hypot(ls.x-rs.x, ls.y-rs.y);
     const smx=(ls.x+rs.x)/2, smy=(ls.y+rs.y)/2;
-    const p={lm, sw, smx, smy, bad:[], inBad:false, slot:-1, side};
+    const p={lm, sw, smx, smy, bad:[], inBad:false, slot:-1, side, vsum:ls.v+rs.v+no.v};
 
     if(!side){
       if(sw<20) continue;                       /* quá xa hoặc nhận nhầm */
@@ -769,26 +776,72 @@ function measureAll(all){
       p.dropRaw=(no.y-smy)/sw;                   /* âm khi đầu cao hơn vai, tăng khi cúi */
       p.leanRaw=(no.x-smx)/sw;
     }else{
-      /* Nhìn ngang: lấy nửa người quay về phía camera, bên nào thấy rõ hơn */
+      /* Nhìn ngang: tính số liệu cho CẢ HAI nửa người, chọn nửa nào ở smoothAndSign().
+         Sua 13/12/2026: ban cu chon nua nguoi MOI KHUNG theo tong visibility. Visibility
+         cua MediaPipe khong phan biet duoc bi che, nen co khung lay tai/vai PHIA XA.
+         Camera lech khoi goc ngang that 20 do thi goc dau nhay 28 do -> bao "Dau chom toi"
+         du dang ngoi dung (mo phong: 10% khung dao ben -> 10,7% khung bao do). */
+      const one=(ear,sho,hip)=>{
+        const hipOK = hip.v>=MIN_VIS && (hip.y-sho.y)>15;
+        return {ear, sho, hip, ok: ear.v>=MIN_VIS && sho.v>=MIN_VIS,
+          faceGuess: Math.sign(no.x-ear.x)||1,
+          faceConf: Math.abs(no.x-ear.x)/Math.max(1,sw),
+          /* Góc THÔ chưa áp hướng mặt: dương/âm theo trục x của ảnh */
+          rawHead: Math.atan2(ear.x-sho.x, Math.max(1,sho.y-ear.y))*180/Math.PI,
+          hipOKraw: hipOK,
+          rawTrunk: hipOK ? Math.atan2(sho.x-hip.x, Math.max(1,hip.y-sho.y))*180/Math.PI : null};
+      };
       const el=g(EAR_L), er=g(EAR_R), hl=g(HIP_L), hr=g(HIP_R);
-      const useL=(el.v+ls.v+hl.v)>=(er.v+rs.v+hr.v);
-      const ear=useL?el:er, sho=useL?ls:rs, hip=useL?hl:hr;
-      if(ear.v<MIN_VIS) continue;
-      /* Hướng mặt ĐOÁN theo khung: mũi nằm phía nào so với tai.
-         Chỉ dùng khi chưa hiệu chuẩn — xem smoothAndSign(). */
-      p.faceGuess=Math.sign(no.x-ear.x)||1;
-      p.faceConf=Math.abs(no.x-ear.x)/Math.max(1,sw);
-      /* Góc THÔ chưa áp hướng mặt: dương/âm theo trục x của ảnh */
-      p.rawHead=Math.atan2(ear.x-sho.x, Math.max(1,sho.y-ear.y))*180/Math.PI;
-      p.hipOKraw = hip.v>=MIN_VIS && (hip.y-sho.y)>15;
-      p.rawTrunk = p.hipOKraw ? Math.atan2(sho.x-hip.x, Math.max(1,hip.y-sho.y))*180/Math.PI : null;
-      p.ear=ear; p.sho=sho; p.hip=hip;
+      p.S={L:one(el,ls,hl), R:one(er,rs,hr)};
+      /* z cua MediaPipe: cang nho cang gan camera. Am = nua TRAI gan camera hon.
+         Day la dau hieu chon ben tin hon visibility. */
+      p.zLR=(el.z+ls.z+hl.z)-(er.z+rs.z+hr.z);
+      p.visLR=(el.v+ls.v+hl.v)-(er.v+rs.v+hr.v);
     }
+    cand.push(p);
+  }
+  /* MediaPipe đôi khi trả hai bộ điểm gần trùng cho cùng một người: giữ bộ rõ hơn */
+  cand.sort((a,b)=>b.vsum-a.vsum);
+  const out=[];
+  for(const p of cand){
+    if(out.some(q=>Math.abs(q.smx-p.smx)<DUP_FRAC*W && Math.abs(q.smy-p.smy)<DUP_FRAC*H)) continue;
     out.push(p);
   }
-  out.sort((a,b)=>a.smx-b.smx);
-  out.slice(0,slots.length).forEach((p,i)=>p.slot=i);
-  return out.filter(p=>p.slot>=0);
+  assignSlots(out,W);
+  return out.filter(p=>p.slot>=0).sort((a,b)=>a.slot-b.slot);
+}
+
+/* Gán người vào chỗ ngồi theo VỊ TRÍ đã biết của từng chỗ.
+   Sua 13/12/2026: ban cu xep hang trai->phai MOI KHUNG. Chi can mot nguoi khac (hay mot
+   lan nhan nham) hien ben trai la nguoi dang ngoi bi day sang cho khac, va cho 1 bi cham
+   bang diem cua nguoi kia so voi MOC cua nguoi nay -> bao do oan (mo phong: 5% khung co
+   nguoi la -> 10,3% khung bao do). Moi cho nho tam cx; nguoi moi chi lap cho CHUA co ai. */
+function assignSlots(people,W){
+  const now=performance.now();
+  /* chỗ chưa hiệu chuẩn mà vắng lâu thì nhả ra cho người khác; chỗ đã hiệu chuẩn giữ nguyên */
+  slots.forEach(s=>{ if(s.cx!=null && !s.base && now-s.seenAt>SLOT_FREE_MS) s.cx=null; });
+  const pairs=[];
+  people.forEach((p,pi)=>slots.forEach((s,si)=>{
+    if(s.cx==null) return;
+    const d=Math.abs(p.smx/W-s.cx);
+    if(d<MATCH_FRAC) pairs.push([d,pi,si]);
+  }));
+  pairs.sort((a,b)=>a[0]-b[0]);
+  const used=new Set();
+  for(const [,pi,si] of pairs){
+    if(people[pi].slot>=0||used.has(si)) continue;
+    people[pi].slot=si; used.add(si);
+  }
+  const free=slots.map((s,i)=>i).filter(i=>slots[i].cx==null&&!used.has(i));
+  people.filter(p=>p.slot<0).sort((a,b)=>a.smx-b.smx).forEach(p=>{
+    const i=free.shift(); if(i!=null) p.slot=i;
+  });
+  for(const p of people){
+    if(p.slot<0) continue;
+    const s=slots[p.slot];
+    s.cx = s.cx==null ? p.smx/W : s.cx*0.8+(p.smx/W)*0.2;
+    s.seenAt=now;
+  }
 }
 
 /* Làm mượt bằng trung vị SMOOTH_N khung, và áp hướng mặt đã CHỐT lúc hiệu chuẩn.
@@ -798,6 +851,28 @@ function smoothAndSign(people){
   for(const p of people){
     const st=slots[p.slot]; if(!st) continue;
     st.hist=st.hist||[];
+    if(p.side){
+      /* Chọn nửa người gần camera: đã hiệu chuẩn thì dùng bên đã CHỐT; chưa thì chỉ
+         đổi bên khi cả cửa sổ SMOOTH_N khung cùng chỉ sang bên kia. */
+      let sd=(st.base&&st.base.side)||null;
+      if(!sd){
+        const key=(p.zLR&&!isNaN(p.zLR))?p.zLR:-p.visLR;
+        const want=key<=0?'L':'R';
+        st.sideWin=(st.sideWin||[]).concat(want).slice(-SMOOTH_N);
+        if(!st.sideRun) st.sideRun=want;
+        else if(want!==st.sideRun && st.sideWin.length===SMOOTH_N && st.sideWin.every(x=>x===want)){
+          st.sideRun=want; st.hist=[];
+        }
+        sd=st.sideRun;
+      }
+      const S=p.S[sd];
+      p.sideUsed=sd;
+      p.ear=S.ear; p.sho=S.sho; p.hip=S.hip;
+      p.faceGuess=S.faceGuess; p.faceConf=S.faceConf;
+      p.rawHead=S.ok?S.rawHead:null;
+      p.rawTrunk=S.ok?S.rawTrunk:null;
+      p.hipOKraw=S.ok&&S.hipOKraw;
+    }
     st.hist.push({
       tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw, smx:p.smx,
       rawHead:p.rawHead, rawTrunk:p.rawTrunk, hipOK:p.hipOKraw,
@@ -853,12 +928,17 @@ function handleCalib(people,now){
   calibBuf.forEach((buf,i)=>{
     if(!buf||buf.length<5||!slots[i]) return;
     if(mode()==='side'){
-      /* CHỐT hướng mặt ở đây, lấy trung vị các khung có độ tin cậy đủ */
-      const good=buf.filter(p=>p.faceConf>=0.08).map(p=>p.faceGuess);
-      const m=med(good.length?good:buf.map(p=>p.faceGuess));
+      /* CHỐT nửa người (trái/phải) và hướng mặt ở đây, dùng cho cả phiên */
+      const zk=med(buf.map(p=>(p.zLR&&!isNaN(p.zLR))?p.zLR:-p.visLR));
+      const sd=(zk==null||zk<=0)?'L':'R';
+      const S=buf.map(p=>p.S[sd]).filter(s=>s.ok);
+      if(S.length<5) return;
+      const good=S.filter(s=>s.faceConf>=0.08).map(s=>s.faceGuess);
+      const m=med(good.length?good:S.map(s=>s.faceGuess));
       const sign=(m==null||m>=0)?1:-1;
-      const rh=med(buf.map(p=>p.rawHead)), rt=med(buf.map(p=>p.rawTrunk));
-      slots[i].base={sign, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt};
+      const rh=med(S.map(s=>s.rawHead)), rt=med(S.map(s=>s.rawTrunk));
+      slots[i].base={sign, side:sd, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt};
+      slots[i].sideRun=sd; slots[i].sideWin=[];
     }else{
       slots[i].base={
         sign:1,
@@ -970,7 +1050,7 @@ function logRaw(people){
       trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
       headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
       dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
-      hipOK:!!p.hipOK
+      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR
     });
   }
   if(rawLog.length%30<people.length) renderRawNote();

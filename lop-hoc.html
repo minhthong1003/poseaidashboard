@@ -686,7 +686,7 @@ $('rawcsv').onclick=()=>{
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
     'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
     'hip_ok','fps','co_bao','da_hieu_chuan',
-    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai','ti_le_ngang'];
+    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai','ti_le_ngang','gat_dau_m','gat_dau_lech'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
     num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
@@ -696,7 +696,7 @@ $('rawcsv').onclick=()=>{
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
     num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
     r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
-    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4),num(r.turnR,2)
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4),num(r.turnR,2),num(r.pitch,2),num(r.pitchD,2)
   ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
 };
 function download(rows,prefix){
@@ -793,6 +793,10 @@ function measureAll(all){
           faceConf: Math.abs(no.x-ear.x)/Math.max(1,sw),
           /* Góc THÔ chưa áp hướng mặt: dương/âm theo trục x của ảnh */
           rawHead: Math.atan2(ear.x-sho.x, Math.max(1,sho.y-ear.y))*180/Math.PI,
+          /* THEM 13/12/2026: goc gat dau = duong tai->mui so voi phuong ngang, duong khi
+             mui thap hon tai. Tach "cui gam" (mui chui xuong) khoi "dau chom toi" (dau dua
+             ra truoc, mat van nhin thang). CHUA cham loi, chi ghi log de dung nguong sau. */
+          rawPitch: Math.atan2(no.y-ear.y, Math.max(1,Math.abs(no.x-ear.x)))*180/Math.PI,
           hipOKraw: hipOK,
           rawTrunk: hipOK ? Math.atan2(sho.x-hip.x, Math.max(1,hip.y-sho.y))*180/Math.PI : null};
       };
@@ -878,12 +882,13 @@ function smoothAndSign(people){
       p.faceGuess=S.faceGuess; p.faceConf=S.faceConf;
       p.rawHead=S.ok?S.rawHead:null;
       p.rawTrunk=S.ok?S.rawTrunk:null;
+      p.rawPitch=S.ok?S.rawPitch:null;
       p.hipOKraw=S.ok&&S.hipOKraw;
       if(p.facingCam){ p.trunk=p.head=p.trunkRaw=p.headRaw=null; p.hipOK=false; continue; }
     }
     st.hist.push({
       tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw, smx:p.smx,
-      rawHead:p.rawHead, rawTrunk:p.rawTrunk, hipOK:p.hipOKraw,
+      rawHead:p.rawHead, rawTrunk:p.rawTrunk, rawPitch:p.rawPitch, hipOK:p.hipOKraw,
       fg:p.faceGuess, fc:p.faceConf
     });
     if(st.hist.length>SMOOTH_N) st.hist.shift();
@@ -905,6 +910,7 @@ function smoothAndSign(people){
       const rt=med(H.map(r=>r.rawTrunk)), rh=med(H.map(r=>r.rawHead));
       p.trunk = rt==null?null:fs*rt;
       p.head  = rh==null?null:fs*rh;
+      p.pitch = med(H.map(r=>r.rawPitch));
       p.trunkRaw = (p.rawTrunk==null)?null:fs*p.rawTrunk;
       p.headRaw  = (p.rawHead==null)?null:fs*p.rawHead;
       /* hông phải thấy được ở ít nhất nửa số khung gần đây, đỡ bật/tắt liên tục */
@@ -947,8 +953,8 @@ function handleCalib(people,now){
       const good=S.filter(s=>s.faceConf>=0.08).map(s=>s.faceGuess);
       const m=med(good.length?good:S.map(s=>s.faceGuess));
       const sign=(m==null||m>=0)?1:-1;
-      const rh=med(S.map(s=>s.rawHead)), rt=med(S.map(s=>s.rawTrunk));
-      slots[i].base={sign, side:sd, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt};
+      const rh=med(S.map(s=>s.rawHead)), rt=med(S.map(s=>s.rawTrunk)), rp=med(S.map(s=>s.rawPitch));
+      slots[i].base={sign, side:sd, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt, pitch:rp};
       slots[i].sideRun=sd; slots[i].sideWin=[];
       if(slots[i].base.trunk==null) noHip.push(i+1);
     }else{
@@ -1067,7 +1073,7 @@ function logRaw(people){
       trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
       headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
       dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
-      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR, turnR:p.turnR
+      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR, turnR:p.turnR, pitch:p.pitch, pitchD:(b&&b.pitch!=null&&p.pitch!=null)?p.pitch-b.pitch:null
     });
   }
   if(rawLog.length%30<people.length) renderRawNote();
@@ -1167,6 +1173,7 @@ function gaugesHTML(p,base){
         + `<span class="gv" style="font-size:11px">không thấy hông</span></div>`;
     }
     out+=gauge('đầu', (base&&base.head!=null&&p.head!=null)?p.head-base.head:null, 0, T.head, '°', 1);
+    out+=dimVal('gật', (base&&base.pitch!=null&&p.pitch!=null)?p.pitch-base.pitch:null, 1);
     return out;
   }
   return gauge('vai', (base&&base.tilt!=null&&p.tilt!=null)?p.tilt-base.tilt:null, 0, T.tilt, '°', 1)

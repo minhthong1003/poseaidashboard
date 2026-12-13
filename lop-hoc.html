@@ -323,12 +323,12 @@ $('root').innerHTML=`
         </div>
         <div class="thr hid" id="thrSide">
           <span>Gù / đổ người về trước (độ)</span><input type="number" id="thTrunk" value="12" step="1" min="2">
-          <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="6" step="1" min="2">
+          <span>Đầu chồm tới quá (độ)</span><input type="number" id="thHead" value="15" step="1" min="2">
         </div>
         <div class="thr" style="margin-top:9px">
           <span>Sai liên tục bao lâu thì ghi (giây)</span><input type="number" id="thDwell" value="15" step="1" min="2">
         </div>
-        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9% · đầu 6° bắt 92–95%, cả hai không báo nhầm lần nào. Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
+        <p class="note"><b>Cả bảy ngưỡng giờ đều dựng từ dữ liệu tự quay, không còn số phỏng đoán nào.</b> Góc ngang (08/12/2026, 1.290 khung): thân 12° bắt 96,9%. <b>Đầu đổi 6° → 15° ngày 13/12/2026</b>: với mốc hiệu chuẩn thật (không lấy mốc từ chính đoạn ngồi thẳng như 08/12), 6° báo nhầm 76% lúc ngồi thẳng; 15° báo nhầm 0,6–1,2% và vẫn bắt gù 98–99%, đổ người 94–100%, cúi gằm 100% (2 lượt quay, cùng một người). Góc thẳng (09/12/2026, 3.178 khung, 493 khung đối chứng): vai 3° bắt 88,7% nhầm 0% · cúi 0,05 bắt 88,1% nhầm 3,4% · nghiêng 0,09 bắt 83,4% nhầm 0% · gần 1,15 bắt 96,9% nhầm 3,7%. Một đối tượng, chưa kiểm chéo người khác. <b>Ô "cả người lệch sang bên" để 0 là chưa chấm</b> — chỉ số này mới thêm 10/12, chưa có dữ liệu có nhãn nên chưa có ngưỡng; nó vẫn được ghi vào CSV thô (cột <code>dich_lech</code>) để quét ROC sau. Chỉ số "nghiêng người" đo mũi lệch so với vai nên không thấy khi cả người nghiêng cùng chiều.</p>
       </div>
     </details>
 

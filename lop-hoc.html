@@ -402,6 +402,11 @@ const SMOOTH_N=5;        /* trung vị 5 khung ≈ 0,9 s ở 6 fps */
    MATCH_FRAC: nguoi cach tam cho ngoi qua 12% be ngang khung thi khong coi la nguoi do.
    DUP_FRAC: hai bo diem cach nhau duoi 4% la MediaPipe tra trung mot nguoi, bo bot. */
 const MATCH_FRAC=0.12, DUP_FRAC=0.04, SLOT_FREE_MS=5000;
+/* Sua 13/12/2026 (log poseai_tho_nguoiA_side_2026-12-13): goc ngang chi dung khi nguoi
+   THAT SU quay ngang voi camera. ti_le_ngang = do chenh sau (z) trai-phai / be rong vai
+   tren anh. Log: quay ngang 2,66..6,4 ; quay mat vao camera 0,34..0,57. Duoi 1 la dang
+   quay mat vao camera -> khong hieu chuan, khong cham. */
+const SIDE_MIN_R=1.0;
 const EXIT_RATIO=0.7;    /* đã bị gắn lỗi thì phải tụt xuống 70% ngưỡng mới coi là hết */
 const GRACE_MS=2500;     /* phải ngồi đúng liên tục 2,5 s mới đóng phiên lỗi */
 /* nghieng_nguoi = nghieng PHAN THAN TREN (mui lech so voi vai) — chi so thLean bat duoc.
@@ -681,7 +686,7 @@ $('rawcsv').onclick=()=>{
     'nghieng_raw','nghieng_m','nghieng_lech','vai_rong','gan_ty_le',
     'than_raw','than_m','than_lech','dau_raw','dau_m','dau_lech','dau_tru_than',
     'hip_ok','fps','co_bao','da_hieu_chuan',
-    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai'];
+    'giuavai_px','giuavai_m','dich_lech','nguoi','ben','z_trai_tru_phai','ti_le_ngang'];
   download([head].concat(rawLog.map(r=>[
     r.t,r.mode,r.slot+1,r.lab,
     num(r.tiltRaw,2),num(r.tilt,2),num(r.tiltD,2),
@@ -691,7 +696,7 @@ $('rawcsv').onclick=()=>{
     num(r.trunkRaw,2),num(r.trunk,2),num(r.trunkD,2),
     num(r.headRaw,2),num(r.head,2),num(r.headD,2),num(r.dmt,2),
     r.hipOK?1:0,num(r.fps,1),r.flag?1:0,r.cal?1:0,
-    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4)
+    num(r.smx,1),num(r.smxS,1),num(r.shiftD,3),r.who||'',r.ben||'',num(r.zLR,4),num(r.turnR,2)
   ])),'poseai_tho_'+(($('who').value.trim()||'nguoiA').replace(/[^0-9A-Za-z_-]/g,'')||'nguoiA')+'_'+mode()+'_');
 };
 function download(rows,prefix){
@@ -797,6 +802,8 @@ function measureAll(all){
          Day la dau hieu chon ben tin hon visibility. */
       p.zLR=(el.z+ls.z+hl.z)-(er.z+rs.z+hr.z);
       p.visLR=(el.v+ls.v+hl.v)-(er.v+rs.v+hr.v);
+      p.turnR=(Math.abs(p.zLR)/3)/Math.max(1e-3, sw/W);
+      p.facingCam=p.turnR<SIDE_MIN_R;
     }
     cand.push(p);
   }
@@ -872,6 +879,7 @@ function smoothAndSign(people){
       p.rawHead=S.ok?S.rawHead:null;
       p.rawTrunk=S.ok?S.rawTrunk:null;
       p.hipOKraw=S.ok&&S.hipOKraw;
+      if(p.facingCam){ p.trunk=p.head=p.trunkRaw=p.headRaw=null; p.hipOK=false; continue; }
     }
     st.hist.push({
       tilt:p.tiltRaw, drop:p.dropRaw, lean:p.leanRaw, sw:p.sw, smx:p.smx,
@@ -924,10 +932,13 @@ function handleCalib(people,now){
     $('calibNote').textContent='Đang hiệu chuẩn… '+Math.ceil((calibUntil-now)/1000)+'s';
     return;
   }
-  let n=0;
+  let n=0; const turned=[], noHip=[];
   calibBuf.forEach((buf,i)=>{
     if(!buf||buf.length<5||!slots[i]) return;
     if(mode()==='side'){
+      /* bo khung dang quay mat vao camera (vd quay sang bam nut) */
+      buf=buf.filter(p=>!p.facingCam);
+      if(buf.length<5){ turned.push(i+1); return; }
       /* CHỐT nửa người (trái/phải) và hướng mặt ở đây, dùng cho cả phiên */
       const zk=med(buf.map(p=>(p.zLR&&!isNaN(p.zLR))?p.zLR:-p.visLR));
       const sd=(zk==null||zk<=0)?'L':'R';
@@ -939,6 +950,7 @@ function handleCalib(people,now){
       const rh=med(S.map(s=>s.rawHead)), rt=med(S.map(s=>s.rawTrunk));
       slots[i].base={sign, side:sd, head:rh==null?null:sign*rh, trunk:rt==null?null:sign*rt};
       slots[i].sideRun=sd; slots[i].sideWin=[];
+      if(slots[i].base.trunk==null) noHip.push(i+1);
     }else{
       slots[i].base={
         sign:1,
@@ -951,7 +963,10 @@ function handleCalib(people,now){
     n++;
   });
   calibUntil=0; calibBuf=[];
-  $('calibNote').textContent=n?('Đã hiệu chuẩn '+n+' chỗ'):'Không đủ dữ liệu, thử lại';
+  let note=n?('Đã hiệu chuẩn '+n+' chỗ.'):'Không đủ dữ liệu, thử lại.';
+  if(turned.length) note+=' Chỗ '+turned.join(', ')+' đang quay mặt về camera, chưa hiệu chuẩn được: ngồi quay NGANG với camera, nhìn thẳng phía trước, rồi bấm lại.';
+  if(noHip.length) note+=' Chỗ '+noHip.join(', ')+' không thấy hông: chỉ số thân (gù/đổ người) TẮT cả buổi. Lùi hoặc hạ camera cho thấy hông rồi hiệu chuẩn lại.';
+  $('calibNote').textContent=note;
 }
 
 /* So với mốc riêng của từng người, vì mỗi em một dáng và mỗi chỗ ngồi một
@@ -965,8 +980,10 @@ function judge(people,now,dt){
     seen.add(p.slot);
     const st=slots[p.slot]; if(!st) continue;
     st.last=now;
-    if(dt>0){ st.msSeen+=dt; if(st.base) st.msJudged+=dt; }
+    if(dt>0) st.msSeen+=dt;
     if(!st.base){ p.bad=[]; p.inBad=false; continue; }
+    if(p.side && p.facingCam){ p.bad=[]; p.inBad=false; p.turned=true; continue; }
+    if(dt>0) st.msJudged+=dt;
     const b=st.base, bad=[];
     /* Tre nha loi phai tinh quanh MOC cua chi so, khong phai nhan thang vao nguong.
        "Chom toi gan" la TI LE, moc 1,0 — nhan 0,7 vao 1,18 ra 0,826, thap hon ca
@@ -1050,7 +1067,7 @@ function logRaw(people){
       trunkRaw:p.trunkRaw, trunk:p.trunk, trunkD:(b&&b.trunk!=null&&p.trunk!=null)?p.trunk-b.trunk:null,
       headRaw:p.headRaw, head:p.head, headD:(b&&b.head!=null&&p.head!=null)?p.head-b.head:null,
       dmt:(b&&b.head!=null&&b.trunk!=null&&p.head!=null&&p.trunk!=null)?(p.head-b.head)-(p.trunk-b.trunk):null,
-      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR
+      hipOK:!!p.hipOK, ben:p.sideUsed||'', zLR:p.zLR, turnR:p.turnR
     });
   }
   if(rawLog.length%30<people.length) renderRawNote();
@@ -1183,6 +1200,8 @@ function renderSlots(people){
       + `<span class="state">Không có ai</span></div></div>`;
     if(!st.base) return `<div class="seat uncal"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
       + `<span class="state">Chưa hiệu chuẩn</span></div>${rawHTML(p)}</div>`;
+    if(p.turned) return `<div class="seat uncal"><div class="top"><span class="nm">Chỗ ${i+1}</span>`
+      + `<span class="state">Đang quay mặt về camera — tạm không chấm</span></div></div>`;
     const bad=p.inBad;
     let dwell='';
     if(bad && st.badSince!=null){

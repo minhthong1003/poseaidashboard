@@ -625,70 +625,10 @@ select{background:var(--bg2);color:var(--text);border:1px solid var(--border);bo
   .bottom-pill-wrap .pill-btn[aria-current="page"] span{max-width:150px}
   .bottom-pill-wrap .pill-btn:active{transform:scale(.9)}
 }
-/* =========================================================================
-   BỐ CỤC MỚI 13/12/2026 — đặt SAU các quy tắc cũ để ghi đè, không xoá quy tắc cũ.
-   - Màn rộng (>900px): thanh điều hướng thành cột dọc bên trái, dùng chung kiểu với
-     lop-hoc.html. Mục đang mở có "khớp + xương" (chấm + vạch) theo màu bài tập của tab.
-   - Thẻ phẳng hơn (bỏ gradient + bóng đổ nặng), 5 số tổng quan gộp thành một dải.
-   - Màn hẹp (<=900px) giữ nguyên thanh dưới đáy như cũ.
-   Giữ nguyên mọi id / class mà JS dùng.
-   ========================================================================= */
-:root{--panel:color-mix(in srgb,var(--bg2) 84%,transparent);--panel-solid:#0c1524}
-:root[data-theme="light"]{--panel:#ffffff;--panel-solid:#ffffff}
-@media (prefers-color-scheme:light){:root[data-theme="system"]{--panel:#ffffff;--panel-solid:#ffffff}}
-
-.card{background:var(--panel);box-shadow:none;backdrop-filter:none;border-radius:16px}
-.card h2{font-size:15px;letter-spacing:-.005em}
-.card .hint{margin-bottom:16px}
-.top h1{font-size:30px;letter-spacing:-.015em}
-.greeting{font:600 13px var(--display);color:var(--accent);margin:0 0 8px}
-
-/* 5 số tổng quan: một dải liền, chia bằng vạch 1px (nền vạch lộ qua khe gap) */
-.kpis{gap:1px;background:var(--border);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:18px}
-.kpis>.card.kpi{border:0;border-radius:0;background:var(--panel-solid);padding:18px 22px 17px}
-.kpi .val{font-size:32px;text-shadow:none;margin:8px 0 3px}
-.kpi .lbl{font-size:12.5px}
-
-.badges>.card,.grid3>.card{height:100%}
-.rank .row{background:var(--ov-04);border:1px solid transparent}
-.cmd{background:var(--ov-04)}
-.lang-slot-top{display:flex}
-
-@media (min-width:901px){
-  .app{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh}
-  #topbar{grid-column:1;grid-row:1 / span 2;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;gap:0;
-    padding:22px 14px 16px;border-bottom:0;border-right:1px solid var(--border);
-    background:color-mix(in srgb,var(--bg2) 90%,transparent);background-clip:border-box;backdrop-filter:blur(12px)}
-  #topbar>.brand{padding:0 8px;align-self:flex-start}
-  #offlineBanner{grid-column:2;grid-row:1}
-  main#root{grid-column:2;grid-row:2;padding:32px 36px 56px}
-  .top-pill-wrap{flex:none;display:block;margin-top:34px}
-  .top-pill-wrap .nav-pill{flex-direction:column;align-items:stretch;gap:3px;background:none;border:0;box-shadow:none;padding:0;border-radius:0}
-  .top-pill-wrap .pill-btn{justify-content:flex-start;padding:11px 12px;border-radius:11px;font-size:13px;gap:11px;letter-spacing:.01em}
-  .top-pill-wrap .pill-btn svg{width:18px;height:18px}
-  .top-pill-wrap .pill-btn[aria-current="page"]{color:var(--text);background:color-mix(in srgb,var(--pc) 14%,transparent);box-shadow:none}
-  .top-pill-wrap .pill-btn[aria-current="page"] svg{color:var(--pc)}
-  .top-pill-wrap .pill-btn[aria-current="page"]::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--pc)}
-  .top-pill-wrap .pill-btn[aria-current="page"]::after{content:"";position:absolute;left:-17px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 3px var(--bg2)}
-  .top-right{margin-top:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 6px 0;border-top:1px solid var(--border)}
-  .top-right .live{flex:1 1 100%;font-size:12px;line-height:1.35}
-  .top-right .lang-slot-top{flex:1}
-  .top-right .icon-btn{width:36px;height:36px;border-radius:999px}
-  .acct-wrap{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin-top:2px;min-width:0}
-  .acct-meta{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-  .acct-meta b{font:600 12.5px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .acct-meta span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #acctDropdown{top:auto;bottom:calc(100% + 10px);left:0;right:auto}
-}
-@media (max-width:900px){
-  .acct-meta{display:none}
-  .top-right{gap:8px}
-  .lang-btn{height:36px}
-}
-@media print{ .lang-sw{display:none!important} }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* In báo cáo học sinh trên giấy */
 @media print{
+  .lang-sw{display:none!important}
   body{background:#fff;color:#111}
   #topbar,.bottom-pill-wrap,.filters,.foot,.pager,.icon-btn,.name-edit-btn,.live,.acct-wrap,.print-hide,.bulkbar,.sel-cell,.offline-banner,#toastWrap{display:none!important}
   .app{display:block}
@@ -1570,11 +1510,10 @@ function renderApp(user){
       </nav>
       <div class="top-right">
         <div class="live"><span class="dot"></span><span id="liveNote">Đang kết nối…</span></div>
-        <div class="lang-slot-top" data-lang-slot></div>
+        <div data-lang-slot></div>
         <button type="button" id="btnRefresh" class="icon-btn" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">${icoRefresh}</button>
         <div class="acct-wrap">
           <button id="avatarBtn" title="Tài khoản" aria-haspopup="true" aria-expanded="false">${initial}</button>
-          <div class="acct-meta">${dispName?`<b data-notr>${esc(dispName)}</b>`:`<b>${esc(roleLabel())}</b>`}<span data-notr>${esc(userEmail)}</span></div>
           <div id="acctDropdown" role="menu">
             <div class="acct-user"><span class="nm" id="acctName">${esc(dispName||roleLabel())}</span><span class="em">${esc(userEmail)}</span><span class="em" style="opacity:.75;margin-top:3px">Vai trò: ${esc(roleLabel())}</span></div>
             <div class="theme-switch" role="group" aria-label="Giao diện">

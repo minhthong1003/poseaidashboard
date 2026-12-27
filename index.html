@@ -563,6 +563,9 @@ select{background:var(--bg2);color:var(--text);border:1px solid var(--border);bo
 .lp-fb-link svg{width:13px;height:13px;fill:currentColor}
 @media (max-width:860px){ .lp-fb{grid-template-columns:1fr} }
 .lp-foot{border-top:1px solid var(--border);padding:24px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.6}
+.lp-foot-links{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 20px;margin-top:8px}
+.lp-foot-links a{color:var(--muted);text-underline-offset:3px;padding:4px 0}
+.lp-foot-links a:hover{color:var(--accent)}
 @media (max-width:860px){
   .lp-split{grid-template-columns:1fr}
   .lp-grid3{grid-template-columns:1fr}
@@ -2405,7 +2408,7 @@ function renderLogin(prefillErr){
         </div>
       </section>
     </main>
-    <footer class="lp-foot">PoseAI · Thiết bị huấn luyện tư thế vận động ứng dụng AI phòng ngừa chấn thương và huấn luyện thể chất.</footer>
+    <footer class="lp-foot">PoseAI · Thiết bị huấn luyện tư thế vận động ứng dụng AI phòng ngừa chấn thương và huấn luyện thể chất.<div class="lp-foot-links"><a href="privacy.html">Chính sách quyền riêng tư</a><a href="xoa-tai-khoan.html">Xoá tài khoản</a></div></footer>
   </div>`;
   document.querySelectorAll('[data-install]').forEach(b=>b.addEventListener('click',doInstall));
   updateInstallUI();

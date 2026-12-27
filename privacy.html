@@ -1,66 +1,249 @@
-<!doctype html>
-<html lang="vi">
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark" data-t-vi="Chính sách quyền riêng tư - PoseAIGO" data-t-en="Privacy Policy - PoseAIGO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chính sách quyền riêng tư – PoseAI GO</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chính sách quyền riêng tư - PoseAIGO</title>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="img/favicon-light.svg" media="(prefers-color-scheme: light)">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#080b13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<script>/* cùng lựa chọn sáng/tối với trang chính */try{document.documentElement.dataset.theme=localStorage.getItem('poseai-theme')||'dark'}catch(e){}</script>
 <style>
-  :root { --bg:#f6f8fa; --fg:#14202b; --muted:#5b6b7a; --accent:#118a8a; --card:#ffffff; --line:#d8e0e7; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#080b13; --fg:#e6f2f2; --muted:#8fa3b5; --accent:#1BB4B4; --card:#0e2a4a; --line:#1C3D5E; }
-  }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
-  h1 { font-size:1.7rem; margin:0 0 4px; }
-  h2 { font-size:1.15rem; margin:28px 0 8px; color:var(--accent); }
-  p, li { color:var(--fg); }
-  .muted { color:var(--muted); font-size:.92rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-top:20px; }
-  ul { padding-left:1.2rem; }
-  a { color:var(--accent); }
+/* Dùng chung bộ màu, font, thanh đầu trang và thẻ với index.html */
+@font-face{font-family:'Unbounded';src:url('font/Unbounded-Medium.ttf?v=2') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'SFUHelveticaLight';src:url('font/%239Slide03%20SFUHelveticaLight.ttf') format('truetype');font-weight:300;font-display:swap}
+:root{
+  --bg:#080b13;--bg2:#0B1220;--accent:#1BB4B4;--text:#F2FAFA;--soft:#C3D2DD;--muted:#8CA2B4;--border:#1C3D5E;
+  --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;--body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
+  --grad1:#0e2a4aeb;--grad2:#0e2a4acc;--ov:#ffffff0f;--glow:#1BB4B422;color-scheme:dark}
+:root[data-theme="light"]{--bg:#eef3f8;--bg2:#f6f9fc;--accent:#0d7d74;--text:#0f1c2a;--soft:#33465a;--muted:#5b6b7a;--border:#d7e1ea;--grad1:#ffffffee;--grad2:#ffffffcc;--ov:#0f1c2a0a;--glow:#0d948822;color-scheme:light}
+@media (prefers-color-scheme:light){:root[data-theme="system"]{--bg:#eef3f8;--bg2:#f6f9fc;--accent:#0d7d74;--text:#0f1c2a;--soft:#33465a;--muted:#5b6b7a;--border:#d7e1ea;--grad1:#ffffffee;--grad2:#ffffffcc;--ov:#0f1c2a0a;--glow:#0d948822;color-scheme:light}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;color:var(--soft);font:400 16px/1.7 var(--body);background:var(--bg);position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,7,12,.3),rgba(5,7,12,.72)),radial-gradient(1200px 600px at 80% -10%,var(--glow),transparent 60%),url('img/bg.webp') center/cover no-repeat}
+:root[data-theme="light"] body::before{background:radial-gradient(1200px 600px at 80% -10%,var(--glow),transparent 60%)}
+@media (prefers-color-scheme:light){:root[data-theme="system"] body::before{background:radial-gradient(1200px 600px at 80% -10%,var(--glow),transparent 60%)}}
+h1,h2,h3{font-family:var(--display);color:var(--text);margin:0;text-wrap:balance}
+b,strong{color:var(--text)}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.head{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:11px 24px;background:color-mix(in srgb,var(--bg2) 86%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand img{height:22px;width:auto;display:block}
+.brand .l{display:none}
+:root[data-theme="light"] .brand .d{display:none}:root[data-theme="light"] .brand .l{display:block}
+@media (prefers-color-scheme:light){:root[data-theme="system"] .brand .d{display:none}:root[data-theme="system"] .brand .l{display:block}}
+.langs{display:flex;padding:3px;border:1px solid var(--border);background:var(--bg2);border-radius:999px}
+.langs button{border:0;background:none;color:var(--muted);font:600 12.5px/1 var(--display);letter-spacing:.04em;padding:10px 13px;border-radius:999px;cursor:pointer}
+.langs button:hover{color:var(--text)}
+.langs button[aria-pressed="true"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.wrap{width:100%;max-width:1040px;margin:0 auto;padding:clamp(36px,6vw,68px) 24px clamp(52px,7vw,88px);flex:1}
+.top{max-width:700px;margin-bottom:clamp(28px,4vw,44px)}
+.top h1{font-size:clamp(27px,4.4vw,42px);line-height:1.2;letter-spacing:-.01em}
+.top h1 em{font-style:normal;color:var(--accent)}
+.top p{margin:14px 0 0}
+.muted{color:var(--muted);font-size:14.5px}
+.card{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:16px;padding:24px 22px;box-shadow:0 8px 24px -10px rgba(0,0,0,.3)}
+.card h2,.card h3{font-size:17px;line-height:1.4;margin-bottom:10px}
+.card p:last-child,.card ul:last-child,.card ol:last-child{margin-bottom:0}
+p{margin:0 0 12px}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin:7px 0}
+li::marker{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#06141f;border-radius:999px;padding:12px 22px;font:600 13.5px/1.4 var(--display);text-decoration:none;text-align:center;transition:filter .15s,transform .1s}
+:root[data-theme="light"] .btn{color:#fff}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.97)}
+/* privacy.html */
+.doc{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(28px,5vw,60px);align-items:start}
+.toc{position:sticky;top:88px;display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--border)}
+.toc a{color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.4;padding:7px 14px;margin-left:-1px;border-left:1px solid transparent}
+.toc a:hover{color:var(--text);border-left-color:var(--accent)}
+.doc section{scroll-margin-top:86px;padding:26px 0;border-top:1px solid var(--border)}
+.doc section:first-of-type{border-top:0;margin-top:6px}
+.doc section h2{font-size:clamp(18px,2.2vw,21px);line-height:1.35;margin-bottom:12px}
+.doc section:last-of-type{padding-bottom:0}
+.doc section>:last-child{margin-bottom:0}
+/* xoa-tai-khoan.html */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin-bottom:17px}
+.steps{list-style:none;counter-reset:s;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding-left:46px;min-height:34px;margin:13px 0;display:flow-root}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-3px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font:600 14px var(--display)}
+.foot{border-top:1px solid var(--border);padding:24px;color:var(--muted);font-size:13.5px;text-align:center}
+.foot a{color:var(--muted)}.foot a:hover{color:var(--accent)}
+@media (max-width:820px){.doc,.two{grid-template-columns:1fr}.toc{display:none}.head{padding:10px 16px}.wrap{padding-inline:18px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{.head,.toc,.foot,body::before{display:none}body{color:#000}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Chính sách quyền riêng tư</h1>
-  <p class="muted">Ứng dụng PoseAI GO · Nhóm NEXORA · Cập nhật lần cuối: 05/12/2026</p>
-
-  <div class="card">
-    <p>PoseAI GO là ứng dụng điện thoại giúp bạn tập luyện đúng tư thế: dùng camera điện thoại để nhận diện tư thế ngay trên máy, đếm số lần tập, chấm điểm và nhắc lỗi bằng giọng nói tiếng Việt. Trang này giải thích ứng dụng thu thập dữ liệu gì và dùng vào việc gì.</p>
+<header class="head">
+  <a class="brand" href="./" aria-label="PoseAI">
+    <img class="d" src="img/logo.svg" alt=""><img class="l" src="img/logo-light.svg" alt="">
+    <img class="d" src="img/logo-text.svg" alt="PoseAI"><img class="l" src="img/logo-text-light.svg" alt="PoseAI">
+  </a>
+  <div class="langs" role="group" aria-label="Ngôn ngữ / Language">
+    <button type="button" data-set="vi" lang="vi" aria-label="Tiếng Việt" aria-pressed="true">VI</button>
+    <button type="button" data-set="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
   </div>
-
-  <h2>1. Dữ liệu chúng tôi thu thập</h2>
-  <ul>
-    <li><b>Thông tin tài khoản Google</b> khi bạn đăng ký hoặc đăng nhập bằng Google: địa chỉ email và tên hiển thị. Chúng tôi không nhận mật khẩu Google của bạn.</li>
-    <li><b>Kết quả buổi tập</b>: bài tập (ví dụ Squat, Plank, Push up), điểm, số lần, thời lượng, các lỗi tư thế được phát hiện và thời điểm tập.</li>
-    <li><b>Mã hồ sơ người tập</b> do hệ thống tạo để gắn các buổi tập với tài khoản của bạn.</li>
-  </ul>
-
-  <h2>2. Camera</h2>
-  <p>Ứng dụng cần quyền camera để nhận diện tư thế. Việc nhận diện chạy trên điện thoại của bạn. Ứng dụng chỉ gửi lên máy chủ kết quả buổi tập (điểm, số lần, lỗi), không gửi hình ảnh hay video từ camera.</p>
-
-  <h2>3. Mục đích sử dụng</h2>
-  <ul>
-    <li>Đăng nhập và nhận diện tài khoản của bạn.</li>
-    <li>Lưu và hiển thị lịch sử, tổng quan buổi tập của bạn.</li>
-    <li>Cải thiện độ chính xác của việc nhận diện và chấm điểm tư thế.</li>
-  </ul>
-  <p>Chúng tôi không bán dữ liệu cá nhân và không dùng dữ liệu của bạn để quảng cáo.</p>
-
-  <h2>4. Nơi lưu trữ và chia sẻ</h2>
-  <p>Dữ liệu tài khoản và kết quả buổi tập được lưu trên dịch vụ đám mây Supabase mà nhóm sử dụng. Mỗi người dùng chỉ xem được dữ liệu của chính mình. Nếu bạn được thêm vào một tổ chức (ví dụ lớp học, phòng tập) hoặc được liên kết với tài khoản phụ huynh, người quản lý tổ chức hoặc phụ huynh được liên kết có thể xem kết quả buổi tập của bạn trong phạm vi tổ chức hoặc liên kết đó.</p>
-
-  <h2>5. Thời gian lưu và quyền của bạn</h2>
-  <p>Dữ liệu được giữ cho đến khi bạn yêu cầu xoá. Bạn có thể yêu cầu xem, sửa hoặc xoá tài khoản và toàn bộ dữ liệu buổi tập bằng cách gửi email tới địa chỉ liên hệ bên dưới.</p>
-
-  <h2>6. Đối tượng sử dụng</h2>
-  <p>Ứng dụng hiện dành cho người lớn tự tập luyện. Nếu bạn là phụ huynh và cho rằng con bạn đã tạo tài khoản mà chưa có sự đồng ý của bạn, hãy liên hệ để chúng tôi xoá tài khoản đó.</p>
-
-  <h2>7. Thay đổi chính sách</h2>
-  <p>Khi chính sách này thay đổi, chúng tôi cập nhật ngày ở đầu trang. Việc tiếp tục sử dụng ứng dụng sau khi cập nhật nghĩa là bạn đã đọc phiên bản mới.</p>
-
-  <h2>8. Liên hệ</h2>
-  <p>Nhóm NEXORA · Email: <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a></p>
+</header>
+<main class="wrap">
+<div data-l="vi" lang="vi">
+<div class="top"><h1>Chính sách <em>quyền riêng tư</em></h1><p class="muted">Ứng dụng <b>PoseAI<i>GO</i></b> · Nhóm NEXORA · Cập nhật 27/12/2026</p></div>
+<div class="doc">
+<nav class="toc" aria-label="Mục lục">
+<a href="#vi-1">Dữ liệu chúng tôi lưu</a>
+<a href="#vi-2">Camera</a>
+<a href="#vi-3">Chúng tôi dùng dữ liệu để làm gì</a>
+<a href="#vi-4">Ai xem được dữ liệu</a>
+<a href="#vi-5">Dịch vụ bên ngoài</a>
+<a href="#vi-6">Thời gian lưu và cách xoá</a>
+<a href="#vi-7">Quyền của bạn</a>
+<a href="#vi-8">Độ tuổi</a>
+<a href="#vi-9">Lưu ý sức khoẻ</a>
+<a href="#vi-10">Thay đổi và liên hệ</a>
+</nav>
+<article>
+<div class="card"><p><strong>Tóm tắt:</strong> hình ảnh từ camera được xử lý ngay trên điện thoại, không gửi đi và không lưu lại. Chúng tôi lưu tài khoản và kết quả buổi tập để bạn xem lại. Chúng tôi không bán dữ liệu và không hiện quảng cáo. Bạn xoá được tài khoản ngay trong ứng dụng.</p></div>
+<section id="vi-1">
+<h2>Dữ liệu chúng tôi lưu</h2>
+<ul>
+<li><strong>Tài khoản:</strong> họ tên và email khi bạn đăng ký bằng email hoặc Google. Mật khẩu được lưu ở dạng đã băm, chúng tôi không đọc được. Chúng tôi không nhận mật khẩu Google của bạn.</li>
+<li><strong>Buổi tập:</strong> bài tập, điểm, số lần, thời lượng, lỗi tư thế và thời điểm tập, gắn với một mã hồ sơ do hệ thống tạo.</li>
+<li><strong>Liên kết gia đình:</strong> phụ huynh và người tập nào đã liên kết với nhau, nếu bạn dùng tính năng này.</li>
+<li><strong>Thông báo:</strong> mã nhận thông báo của thiết bị và ngôn ngữ bạn chọn.</li>
+<li><strong>Máy tập <b>PoseAI<i>PRO</i></b>:</strong> khi bạn quét mã QR, máy tập nhận tên và mã hồ sơ của bạn, và lưu kết quả các buổi tập trên máy đó.</li>
+<li><strong>Yêu cầu tư vấn:</strong> họ tên, số điện thoại, đơn vị và ghi chú, nếu bạn gửi biểu mẫu.</li>
+</ul>
+</section>
+<section id="vi-2">
+<h2>Camera</h2>
+<p>Ứng dụng dùng camera để nhận tư thế khi tập và để quét mã QR. Hình ảnh được xử lý trên điện thoại. Chúng tôi không ghi hình, không lưu và không gửi ảnh hay video lên máy chủ.</p>
+</section>
+<section id="vi-3">
+<h2>Chúng tôi dùng dữ liệu để làm gì</h2>
+<ul>
+<li>Đăng nhập, lưu và hiển thị lịch sử tập.</li>
+<li>Gửi thông báo nhắc lỗi lặp lại và bản tin tuần cho phụ huynh đã liên kết.</li>
+<li>Hiện hướng dẫn trên điện thoại khi bạn tập cùng máy <b>PoseAI<i>PRO</i></b>.</li>
+<li>Trả lời yêu cầu tư vấn, sửa lỗi và đánh giá chất lượng ứng dụng.</li>
+</ul>
+</section>
+<section id="vi-4">
+<h2>Ai xem được dữ liệu</h2>
+<ul>
+<li>Bạn, và phụ huynh mà bạn đã mời liên kết.</li>
+<li>Người quản lý, giáo viên hoặc huấn luyện viên của đơn vị, nếu tài khoản của bạn do trường học hoặc phòng tập cấp.</li>
+<li>Thành viên nhóm NEXORA phụ trách kỹ thuật, khi cần vận hành hoặc hỗ trợ.</li>
+</ul>
+</section>
+<section id="vi-5">
+<h2>Dịch vụ bên ngoài</h2>
+<ul>
+<li><strong>Supabase:</strong> lưu tài khoản và dữ liệu, máy chủ đặt tại Singapore.</li>
+<li><strong>Google:</strong> đăng nhập bằng Google, gửi email xác nhận qua Gmail và gửi thông báo qua Firebase Cloud Messaging.</li>
+<li><strong>Thư viện nhận tư thế và quét mã của Google (MediaPipe, ML Kit):</strong> chạy trên điện thoại và không gửi hình ảnh cho Google. Các thư viện này có thể gửi cho Google số liệu kỹ thuật như loại máy, phiên bản ứng dụng, tốc độ xử lý và mã lỗi. Xem <a href="https://developers.google.com/edge/mediapipe/solutions/privacy">thông báo của MediaPipe</a>, <a href="https://developers.google.com/ml-kit/terms">điều khoản của ML Kit</a> và <a href="https://policies.google.com/privacy">chính sách của Google</a>.</li>
+<li><strong>jsDelivr:</strong> tải phần hiển thị mô hình 3D ở trang giới thiệu <b>PoseAI<i>PRO</i></b>.</li>
+</ul>
+<p>Dữ liệu được mã hoá khi truyền. Thông tin đăng nhập lưu trên điện thoại cũng được mã hoá.</p>
+</section>
+<section id="vi-6">
+<h2>Thời gian lưu và cách xoá</h2>
+<p>Chúng tôi giữ dữ liệu cho tới khi bạn xoá tài khoản. Trong ứng dụng, mở <strong>Tài khoản → Xoá tài khoản</strong>. Nếu không còn cài ứng dụng, xem <a href="xoa-tai-khoan.html">trang yêu cầu xoá tài khoản</a>.</p>
+<p>Sau khi xoá, chúng tôi chỉ giữ lại mã hồ sơ đã xoá, không kèm tên hay email, để ngăn bản sao cũ trên máy tập được gửi lên lại. Bản sao lưu kỹ thuật có thể còn dữ liệu trong một thời gian trước khi được thay thế.</p>
+</section>
+<section id="vi-7">
+<h2>Quyền của bạn</h2>
+<p>Bạn có thể yêu cầu xem, sửa, xoá dữ liệu hoặc rút lại sự đồng ý bằng cách gửi email tới <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a>.</p>
+</section>
+<section id="vi-8">
+<h2>Độ tuổi</h2>
+<p>Việc tự đăng ký tài khoản dành cho người từ đủ 16 tuổi. Nếu bạn là phụ huynh và biết con dưới 16 tuổi đã tự tạo tài khoản, hãy liên hệ để chúng tôi xoá.</p>
+</section>
+<section id="vi-9">
+<h2>Lưu ý sức khoẻ</h2>
+<p><b>PoseAI<i>GO</i></b> hỗ trợ tập luyện, không phải thiết bị y tế và không thay thế lời khuyên của bác sĩ hay huấn luyện viên. Nếu thấy đau, hãy dừng tập.</p>
+</section>
+<section id="vi-10">
+<h2>Thay đổi và liên hệ</h2>
+<p>Khi chính sách thay đổi, chúng tôi cập nhật ngày ở đầu trang và báo trong ứng dụng nếu thay đổi quan trọng. Liên hệ: Nhóm NEXORA, <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a>.</p>
+</section>
+</article>
+</div>
+</div>
+<div data-l="en" lang="en">
+<div class="top"><h1><em>Privacy</em> Policy</h1><p class="muted"><b>PoseAI<i>GO</i></b> app · NEXORA team · Updated 27 December 2026</p></div>
+<div class="doc">
+<nav class="toc" aria-label="Contents">
+<a href="#en-1">Data we store</a>
+<a href="#en-2">Use and access</a>
+<a href="#en-3">Third-party services</a>
+<a href="#en-4">Retention and deletion</a>
+<a href="#en-5">Your rights, age and health</a>
+</nav>
+<article>
+<div class="card"><p><strong>Summary:</strong> camera images are processed on your phone. They are never uploaded or stored. We keep your account and workout results so you can review them. We do not sell data or show ads. You can delete your account inside the app.</p></div>
+<section id="en-1">
+<h2>Data we store</h2>
+<ul>
+<li><strong>Account:</strong> name and email when you sign up with email or Google. Passwords are stored hashed. We never receive your Google password.</li>
+<li><strong>Workouts:</strong> exercise, score, repetitions, duration, posture errors and time, linked to a generated profile ID.</li>
+<li><strong>Family links</strong> between parents and athletes, if used.</li>
+<li><strong>Notifications:</strong> the device notification token and chosen language.</li>
+<li><strong><b>PoseAI<i>PRO</i></b> device:</strong> when you scan its QR code, the device receives your name and profile ID and stores workouts done on it.</li>
+<li><strong>Enquiries:</strong> name, phone, organisation and note, if you submit the form.</li>
+</ul>
+</section>
+<section id="en-2">
+<h2>Use and access</h2>
+<p>We use this data to sign you in, show workout history, send reminders and weekly reports to linked parents, show guidance while training on <b>PoseAI<i>PRO</i></b>, answer enquiries and improve the app. It is visible to you, parents you invited, staff of the school or gym that issued your account, and NEXORA technical staff when needed.</p>
+</section>
+<section id="en-3">
+<h2>Third-party services</h2>
+<ul>
+<li><strong>Supabase</strong> hosts accounts and data in Singapore.</li>
+<li><strong>Google</strong> provides sign-in, confirmation emails through Gmail, and Firebase Cloud Messaging.</li>
+<li><strong>Google MediaPipe and ML Kit</strong> run on the device and do not send images to Google. They may send technical metrics to Google, such as device model, app version, performance and error codes. See the <a href="https://developers.google.com/edge/mediapipe/solutions/privacy">MediaPipe notice</a>, <a href="https://developers.google.com/ml-kit/terms">ML Kit terms</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
+<li><strong>jsDelivr</strong> delivers the 3D viewer on the <b>PoseAI<i>PRO</i></b> page.</li>
+</ul>
+<p>Data is encrypted in transit, and sign-in details stored on the phone are encrypted.</p>
+</section>
+<section id="en-4">
+<h2>Retention and deletion</h2>
+<p>We keep data until you delete your account under <strong>Account → Delete account</strong>, or through the <a href="xoa-tai-khoan.html">deletion request page</a>. We then keep only the deleted profile ID, without name or email, to stop old copies on training devices from being uploaded again. Technical backups may hold data for some time before they are replaced.</p>
+</section>
+<section id="en-5">
+<h2>Your rights, age and health</h2>
+<p>Email <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a> to access, correct or delete your data, or to withdraw consent. Self-registration is for people aged 16 and over. <b>PoseAI<i>GO</i></b> supports exercise. It is not a medical device and does not replace professional advice.</p>
+</section>
+</article>
+</div>
+</div>
 </main>
+<footer class="foot">
+  <span data-l="vi">Nhóm NEXORA · <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a> · <a href="xoa-tai-khoan.html">Xoá tài khoản</a></span>
+  <span data-l="en">NEXORA team · <a href="mailto:nexora.poseai@gmail.com">nexora.poseai@gmail.com</a> · <a href="xoa-tai-khoan.html">Delete account</a></span>
+</footer>
+<script>
+(function(){
+  var d=document,r=d.documentElement,K='poseai-lang';
+  function save(v){try{localStorage.setItem(K,v)}catch(e){}}
+  function show(l){
+    r.lang=l;
+    d.querySelectorAll('[data-l]').forEach(function(e){e.hidden=e.dataset.l!==l});
+    d.querySelectorAll('.langs button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===l))});
+    d.title=r.dataset[l==='en'?'tEn':'tVi'];
+  }
+  var s=null;try{s=localStorage.getItem(K)}catch(e){}
+  if(location.hash==='#en'||location.hash==='#vi')s=location.hash.slice(1);
+  if(s!=='en'&&s!=='vi')s=/^en/i.test(navigator.language||'')?'en':'vi';
+  d.querySelectorAll('.langs button').forEach(function(b){b.addEventListener('click',function(){save(b.dataset.set);show(b.dataset.set)})});
+  show(s);
+})();
+</script>
 </body>
 </html>

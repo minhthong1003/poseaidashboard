@@ -127,6 +127,7 @@ window.POSE_I18N_EN={
 'Bấm theo dõi để nhận bài đăng mới ngay trên bảng tin của bạn.':'Follow to get new posts in your feed.',
 'Khung theo dõi do Facebook cung cấp. Nếu bạn chặn nội dung của Facebook thì khung này có thể không hiện — dùng nút phía trên để mở trang.':'This feed is provided by Facebook. If you block Facebook content it may not appear — use the button above to open the page.',
 'PoseAI · Thiết bị huấn luyện tư thế vận động ứng dụng AI phòng ngừa chấn thương và huấn luyện thể chất.':'PoseAI · An AI posture-coaching device for injury prevention and physical training.',
+'Chính sách quyền riêng tư':'Privacy Policy','Xoá tài khoản':'Delete account',
 
 /* --- camera lớp học --- */
 'Theo dõi tư thế ngồi bằng camera máy tính, thay cho hệ thống camera của trường chưa lắp':'Track sitting posture with a computer camera, standing in for the school camera system that is not installed yet',

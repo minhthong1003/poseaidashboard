@@ -21,10 +21,8 @@
   font-family:'Unbounded';
   src:url('font/Unbounded-Medium.ttf?v=2') format('truetype');
   font-weight:700;font-style:normal;font-display:swap}
-@font-face{
-  font-family:'SFUHelveticaLight';
-  src:url('font/%239Slide03%20SFUHelveticaLight.ttf') format('truetype');
-  font-weight:300;font-style:normal;font-display:swap}
+@font-face{font-family:'BeVietnamProWeb';src:url('font/BeVietnamPro-Light.woff2') format('woff2');font-weight:300 400;font-style:normal;font-display:swap}
+@font-face{font-family:'BeVietnamProWeb';src:url('font/BeVietnamPro-SemiBold.woff2') format('woff2');font-weight:500 700;font-style:normal;font-display:swap}
 @font-face{
   font-family:'CousineBold';
   src:url('font/%239Slide03%20Cousine%20Bold.ttf') format('truetype');
@@ -35,7 +33,7 @@
   --good:#47ce42; --mid:#F2B544; --bad:#eb3a3a;
   --c-squat:#1BB4B4; --c-plank:#5B9BFF; --c-pushup:#F2B544;
   --display:'Unbounded','Outfit','Be Vietnam Pro',sans-serif;
-  --body:'SFUHelveticaLight','Be Vietnam Pro',system-ui,sans-serif;
+  --body:'BeVietnamProWeb','Be Vietnam Pro',system-ui,sans-serif;
   --mono:'CousineBold',ui-monospace,'SF Mono',Menlo,monospace;
   /* lớp phủ/gradient dùng chung cho card, pill nav, dropdown — tách biến để đổi theo theme.
      Đặc hơn bản cũ (88/44) để bỏ backdrop-filter trên .card mà không bị lộ ảnh nền rối mắt. */
@@ -640,6 +638,13 @@ select{background:var(--bg2);color:var(--text);border:1px solid var(--border);bo
   .kpi .val,.stats b,h1,h2,h3{color:#111;text-shadow:none}
   .sub,.hint,.lbl,.dl,.code,span.nm,th{color:#555!important}
   svg text{fill:#333!important}
+}
+/* Điện thoại hẹp: thu gọn đầu trang giới thiệu để nút Đăng nhập không tràn mép phải */
+@media (max-width:430px){
+  .lp-head{gap:8px;padding:10px 12px}
+  .lp-head .brand{gap:6px}
+  .lp-head .brand-mark,.lp-head .brand-word{height:18px}
+  .lp-head .btn-pill{padding:10px 14px;font-size:13px}
 }
 </style>
 </head>
